@@ -1,0 +1,32 @@
+{
+  "name": "orbit-physics",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && node scripts/cache.mjs",
+    "preview": "vite preview --port 4173 --strictPort",
+    "test": "tsx --test tests/*.test.ts",
+    "e2e": "playwright test",
+    "bench": "tsx scripts/benchmark.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource-variable/onest": "^5.3.2",
+    "fflate": "^0.8.4",
+    "lucide-react": "^1.94.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
+  }
+}

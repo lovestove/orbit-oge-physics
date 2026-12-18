@@ -1,0 +1,240 @@
+import {useSyncExternalStore} from 'react'
+import {empty,defaults,calendar,type State,type Entry} from './model'
+import {defaultGame,normalizeGame,applyGameEvent,syncDerived,type GameEvent,type GameState,type RewardToast} from './game'
+import {setSoundEnabled,playCorrect,playDiscovery} from './sound'
+import {topics} from './content'
+import type {SubjectId,PlanMode} from './core/subjects'
+import type {MathSubjectState} from './subjects/mathematics/types'
+import {strToU8,strFromU8,zlibSync,unzlibSync} from 'fflate'
+
+const key='orbit.state.1'
+const migrationBackupKey='orbit.state.1.backup'
+const extras=['orbit.exam.v1','orbit.lab17.v1','orbit.math.exam.v1']
+const listeners=new Set<()=>void>()
+const toastListeners=new Set<(t:RewardToast|null)=>void>()
+let currentToast:RewardToast|null=null
+let toastTimer:ReturnType<typeof setTimeout>|null=null
+
+export function defaultMathState():MathSubjectState{
+ return {
+  profile:{...defaults},
+  setup:false,
+  log:[],
+  exams:[],
+  notes:[],
+  fluency:[],
+  proofs:[],
+  experiments:[],
+  activity:{}
+ }
+}
+
+export function normalizeMathState(raw?:Partial<MathSubjectState>):MathSubjectState{
+ const base=defaultMathState()
+ if(!raw||typeof raw!=='object')return base
+ const p=raw.profile
+ return {
+  ...base,
+  ...raw,
+  profile:{
+   goal:p&&[3,4,5].includes(p.goal)?p.goal:base.profile.goal,
+   date:typeof p?.date==='string'?p.date:base.profile.date,
+   available:p&&p.available>0&&p.available<=600?p.available:base.profile.available,
+   duration:p&&p.duration>0&&p.duration<=300?p.duration:base.profile.duration,
+   level:p&&[1,2,3].includes(p.level)?p.level:base.profile.level
+  },
+  setup:Boolean(raw.setup),
+  log:Array.isArray(raw.log)?raw.log:[],
+  exams:Array.isArray(raw.exams)?raw.exams:[],
+  notes:Array.isArray(raw.notes)?raw.notes:[],
+  fluency:Array.isArray(raw.fluency)?raw.fluency:[],
+  proofs:Array.isArray(raw.proofs)?raw.proofs:[],
+  experiments:Array.isArray(raw.experiments)?raw.experiments:[],
+  activity:raw.activity&&typeof raw.activity==='object'?{...raw.activity}:{}
+ }
+}
+
+export function migrateState(raw:State):{state:State,migrated:boolean}{
+ const needsMigration=raw.schemaVersion!==2||!raw.subjects?.mathematics
+ const activeSubject:SubjectId=raw.activeSubject==='mathematics'?'mathematics':'physics'
+ const planMode:PlanMode=(['auto','physics','mathematics','free','review'] as const).includes(raw.planMode as PlanMode)?(raw.planMode as PlanMode):'auto'
+ const next:State={
+  ...raw,
+  version:1,
+  schemaVersion:2,
+  activeSubject,
+  planMode,
+  game:normalizeGame(raw.game),
+  subjects:{
+   mathematics:normalizeMathState(raw.subjects?.mathematics)
+  }
+ }
+ return {state:next,migrated:needsMigration}
+}
+
+export function notifyReward(t:RewardToast){
+ currentToast=t
+ if(toastTimer)clearTimeout(toastTimer)
+ toastListeners.forEach(fn=>fn(t))
+ toastTimer=setTimeout(()=>{currentToast=null;toastListeners.forEach(fn=>fn(null))},4200)
+}
+export function useRewardToast(){return useSyncExternalStore(fn=>{toastListeners.add(fn);return ()=>{toastListeners.delete(fn)}},()=>currentToast)}
+export function valid(s:State){
+ if(!s||s.version!==1||![3,4,5].includes(s.profile?.goal)||!(s.profile.duration>0&&s.profile.duration<=300)||!(s.profile.available>0&&s.profile.available<=600)||typeof s.profile.date!=='string'||!Array.isArray(s.log)||!Array.isArray(s.exams)||!Array.isArray(s.notes)||!s.activity||!s.log.every((e:Entry)=>typeof e.id==='string'&&Number.isFinite(e.at)&&typeof e.ok==='boolean'&&e.hints>=0&&e.hints<=7&&Number.isFinite(e.seconds))||!s.exams.every(x=>Array.isArray(x.scores)&&x.scores.length===22&&x.scores.every(Number.isFinite)&&x.scores.reduce((a,b)=>a+b,0)===x.total)||!s.notes.every(n=>typeof n.text==='string'))throw Error('Копия повреждена или создана в другой версии')
+ return s
+}
+export function pack(s:State){
+ const a=zlibSync(strToU8(JSON.stringify(s)),{level:3})
+ let str='';for(let i=0;i<a.length;i+=8192)str+=String.fromCharCode(...a.subarray(i,i+8192))
+ return btoa(str)
+}
+export function unpack(s:string){return valid(JSON.parse(strFromU8(unzlibSync(Uint8Array.from(atob(s),c=>c.charCodeAt(0))))))}
+
+let state:State=migrateState({...empty(),game:defaultGame()}).state,frozen=false,restoring=false,last=''
+export let warning=''
+if(typeof window!=='undefined'){
+ try{
+  last=localStorage.getItem(key)||''
+  if(last){
+   const loaded=unpack(last)
+   const {state:migratedState,migrated}=migrateState(loaded)
+   if(migrated&&!localStorage.getItem(migrationBackupKey)){
+    try{localStorage.setItem(migrationBackupKey,last)}catch{}
+   }
+   state=migratedState
+  }
+  setSoundEnabled(Boolean(state.game?.sound))
+  if(state.path&&!location.hash)history.replaceState(null,'',state.path.startsWith('#')?state.path:'#today')
+ }catch{warning='Данные не удалось прочитать. Сохранение приостановлено до восстановления из копии.';frozen=true}
+ window.addEventListener('storage',e=>{
+  if(e.key!==key||e.storageArea!==localStorage)return
+  if(!e.newValue){last='';warning='';frozen=false;return}
+  try{
+   const loaded=unpack(e.newValue)
+   last=e.newValue
+   state=migrateState(loaded).state
+   setSoundEnabled(Boolean(state.game?.sound))
+   warning=''
+   frozen=false
+   listeners.forEach(fn=>fn())
+  }catch{}
+ })
+}
+
+export const get=()=>state
+export const getGame=():GameState=>state.game||defaultGame()
+export const getActiveSubject=():SubjectId=>state.activeSubject==='mathematics'?'mathematics':'physics'
+export const getMath=():MathSubjectState=>state.subjects?.mathematics||defaultMathState()
+
+export function useData(){return useSyncExternalStore(fn=>{listeners.add(fn);return ()=>{listeners.delete(fn)}},get)}
+export function save(change:Partial<State>){
+ state={...state,...change,schemaVersion:2}
+ if(change.game)setSoundEnabled(Boolean(change.game.sound))
+ if(!frozen&&!restoring)try{
+  const current=localStorage.getItem(key)||''
+  if(current!==last)last=current
+  const next=pack(state)
+  localStorage.setItem(key,next)
+  last=next
+  warning=''
+ }catch{warning='Не удалось сохранить на устройстве. Скачай копию в настройках.'}
+ listeners.forEach(fn=>fn())
+}
+
+export function saveMath(change:Partial<MathSubjectState>){
+ const nextMath={...getMath(),...change}
+ save({subjects:{...state.subjects,mathematics:nextMath}})
+}
+
+export function switchSubject(next:SubjectId,currentHash?:string){
+ const prev=getActiveSubject()
+ if(prev===next)return
+ const hash=currentHash??(typeof location!=='undefined'?location.hash:'#today')
+ const sharedRoutes=['today','profile','stats','history','settings','world','pet','collection','shop','badges']
+ const page=hash.slice(1).split('/')[0]||'today'
+ const patch:Partial<State>={activeSubject:next}
+ if(!sharedRoutes.includes(page)){
+  if(prev==='physics')patch.physicsLastPath=hash
+  else patch.subjects={...state.subjects,mathematics:{...getMath(),lastPath:hash}}
+ }
+ save(patch)
+ // If user was on a subject-specific subpage (e.g. lesson/ohm or lab/ohm), navigate cleanly to equivalent or last saved route
+ if(!sharedRoutes.includes(page)&&typeof location!=='undefined'){
+  const savedTarget=next==='physics'?state.physicsLastPath:getMath().lastPath
+  const fallback=page==='exam'?'#exam':page==='practice'?'#practice':page==='theory'?'#theory':page==='lab'?'#lab':page==='map'?'#map':page==='formulas'?'#formulas':page==='review'?'#review':page==='errors'?'#errors':page==='route'?'#route':page==='setup'?'#setup':'#today'
+  const target=savedTarget&&savedTarget.startsWith('#')&&!savedTarget.startsWith('#solve')?savedTarget:fallback
+  if(location.hash!==target){location.hash=target}
+ }
+}
+
+export function updateGame(fn:(g:GameState)=>GameState){
+ const next=fn(getGame())
+ save({game:next})
+}
+export function emitGame(ev:GameEvent,quiet=false){
+ const cur=getGame()
+ const {game:afterEv,toast}=applyGameEvent(cur,ev)
+ const {game:afterSync,newBadges}=syncDerived(afterEv,topics,get(),ev.at??Date.now())
+ if(afterSync!==cur)save({game:afterSync})
+ if(!quiet){
+  if(newBadges.length){
+   playDiscovery()
+   notifyReward({title:'Новое достижение!',detail:`Получено значков: ${newBadges.length}`,badgeId:newBadges[0],stardust:afterSync.stardust-afterEv.stardust})
+  } else if(toast){
+   if(ev.type==='independent_solution'||ev.type==='skill_mastered'||ev.type==='mission_completed')playCorrect()
+   notifyReward(toast)
+  }
+ }
+}
+export function backup(){
+ return JSON.stringify({state,extra:Object.fromEntries(extras.map(k=>[k,localStorage.getItem(k)]))},null,2)
+}
+export function restore(raw:string){
+ const {state:s,extra}=JSON.parse(raw)
+ valid(s)
+ for(const k of extras)if(extra?.[k])JSON.parse(extra[k])
+ if(!confirm('Заменить текущий прогресс и черновики данными из копии?'))return
+ restoring=true
+ const migrated=migrateState(s).state
+ const packed=pack(migrated)
+ localStorage.setItem(key,packed)
+ last=packed
+ state=migrated
+ extras.forEach(k=>extra?.[k]?localStorage.setItem(k,extra[k]):localStorage.removeItem(k))
+ location.hash='today';location.reload()
+}
+export function track(){
+ let active=Date.now(),tick=active
+ for(const name of ['pointerdown','keydown','scroll','focus'])window.addEventListener(name,()=>active=Date.now(),{passive:true})
+ function flush(){
+  const now=Date.now(),dt=Math.round(Math.min(16000,now-tick)/1000);tick=now
+  if(!dt||now-active>90000)return
+  const date=calendar(now),cur=get(),{session,draft,activity}=cur
+  const page=location.hash.split('/')[0]
+  if(getActiveSubject()==='mathematics'){
+   const m=getMath()
+   const mSolving=page==='#solve'&&m.draft&&!m.draft.checked
+   const mStudying=(mSolving&&(m.draft?.kind==='session'||m.draft?.kind==='diagnostic')||page==='#lesson')&&m.session&&m.session.stage!=='done'
+   save({
+    activity:{...activity,[date]:(activity[date]||0)+dt},
+    subjects:{
+     ...cur.subjects,
+     mathematics:{
+      ...m,
+      activity:{...m.activity,[date]:(m.activity[date]||0)+dt},
+      ...(mSolving&&m.draft?{draft:{...m.draft,seconds:m.draft.seconds+dt}}:{}),
+      ...(mStudying&&m.session?{session:{...m.session,seconds:m.session.seconds+dt}}:{})
+     }
+    }
+   })
+   return
+  }
+  const solving=page==='#solve'&&draft&&!draft.checked
+  const studying=(solving&&draft.kind==='session'||solving&&draft.kind==='diagnostic'||page==='#lesson')&&session&&session.stage!=='done'
+  save({activity:{...activity,[date]:(activity[date]||0)+dt},...(solving?{draft:{...draft,seconds:draft.seconds+dt}}:{}),...(studying?{session:{...session,seconds:session.seconds+dt}}:{})})
+ }
+ setInterval(()=>{if(!document.hidden)flush()},15000)
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else tick=active=Date.now()})
+ window.addEventListener('pagehide',flush)
+ return flush
+}
