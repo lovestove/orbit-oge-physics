@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
 import { Camera, Check, Lock, Palette, RefreshCw, Save, ShoppingBag, Sparkles, Star, Sun, Moon, Sunset, Award, BookOpen, Home, Search, Zap, Droplet, Clock, Heart, Compass, Rocket, Crown, Map as MapIcon, KeyRound, Flag, Shield, Smile } from 'lucide-react'
-import { ACHIEVEMENTS, COLLECTION_ITEMS, ORI_LINES, ORI_PARTS, WORLD_ITEMS, WORLD_SLOTS, WORLD_THEMES, type ItemCategory } from './gameData'
+import { ACHIEVEMENTS, COLLECTION_ITEMS, CROSS_SUBJECT_PROJECTS, ORI_LINES, ORI_PARTS, WORLD_ITEMS, WORLD_SLOTS, WORLD_THEMES, type ItemCategory } from './gameData'
 import { buyItem, buyPart, buyTheme, timePeriod, upgradeItem, type PetMood } from './game'
-import { emitGame, getGame, updateGame, useData } from './store'
+import { emitGame, get, getGame, getMath, updateGame, useData } from './store'
 import { PlanetScene, exportPlanetSnapshot } from './PlanetScene'
 import { Ori } from './Ori'
 import { CollectionArt, WorldItemArt } from './WorldItems'
@@ -198,6 +198,51 @@ export function WorldPage({ initialTab = 'planet' }: { initialTab?: Tab }) {
                   {pr.name}
                 </button>
               ))}
+            </div>
+          </section>
+
+          <section className="cozy-card stack" style={{ gap: 10 }}>
+            <div className="row">
+              <div>
+                <h3 style={{ margin: 0 }}>Межпредметные проекты (Физика + Математика)</h3>
+                <small className="muted">Особые космические проекты твоей планеты — требуют знаний из обоих предметов!</small>
+              </div>
+            </div>
+            <div className="stack" style={{ gap: 8 }}>
+              {CROSS_SUBJECT_PROJECTS.map(proj => {
+                const phOk = proj.physicsTopics.filter(tid => get().log.some(e => e.id === tid && e.ok)).length
+                const mOk = proj.mathTopics.filter(tid => getMath().log.some(e => e.id === tid && e.ok)).length
+                const done = phOk === proj.physicsTopics.length && mOk === proj.mathTopics.length
+                const claimed = game.processed.includes(`project:${proj.id}`)
+                return (
+                  <div key={proj.id} className="cozy-card row" style={{ padding: '12px 14px', background: 'var(--surface)' }}>
+                    <div className="stack" style={{ gap: 3 }}>
+                      <strong>{proj.title}</strong>
+                      <small className="muted">{proj.subtitle}</small>
+                      <small>
+                        Физика ({proj.physicsLabel}): <b>{phOk}/{proj.physicsTopics.length}</b> ·
+                        Математика ({proj.mathLabel}): <b>{mOk}/{proj.mathTopics.length}</b>
+                      </small>
+                    </div>
+                    {done && !claimed ? (
+                      <button
+                        type="button"
+                        className="primary"
+                        onClick={() => {
+                          emitGame({ id: `project:${proj.id}`, type: 'secret_found', score: proj.rewardStardust })
+                          updateGame(g => ({ ...g, world: { ...g.world, unlockedItems: [...new Set([...g.world.unlockedItems, proj.rewardItem])] } }))
+                        }}
+                      >
+                        Забрать +{proj.rewardStardust} пыли
+                      </button>
+                    ) : (
+                      <span className={claimed ? 'pill-ok' : 'pill-soft'}>
+                        {claimed ? 'Построено ✓' : `+${proj.rewardStardust} пыли`}
+                      </span>
+                    )}
+                  </div>
+                )
+              })}
             </div>
           </section>
         </div>

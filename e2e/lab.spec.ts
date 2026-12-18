@@ -6,6 +6,7 @@ test("На смартфоне можно собрать цепь, сделать
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/#lab/ohm");
+  await page.getByRole("button", { name: "Свободно" }).click();
   const lab = page.locator(".lab");
   const result = lab.locator(".lab-equation strong");
   await expect(result).toHaveText("I = 2 А");
@@ -56,6 +57,7 @@ test("Все схемы открываются на узком экране и �
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/#lab/ohm");
+  await page.getByRole("button", { name: "Свободно" }).click();
   const lab = page.locator(".lab");
   for (const { id, title } of labs) {
     await lab.locator(".lab-choice select").selectOption(id);

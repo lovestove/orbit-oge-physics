@@ -544,7 +544,84 @@ export const WORLD_ITEMS: WorldItemDef[] = [
   { id: 'atom_model', name: 'Модель атома', category: 'science', cost: 60, unlockTopic: 'nucleus', territory: 'hill', maxLevel: 2, description: 'Крошечные орбиты электронов кружатся под куполом.' },
   { id: 'star_projector', name: 'Звёздный проектор', category: 'decor', cost: 55, territory: 'hill', maxLevel: 2, description: 'Рисует на облаках созвездия из учебника.' },
   { id: 'weather_vane', name: 'Флюгер-ракета', category: 'decor', cost: 35, territory: 'meadow', maxLevel: 2, description: 'Показывает направление солнечного бриза.' },
-  { id: 'bookshelf_nook', name: 'Уличный книжный домик', category: 'decor', cost: 40, territory: 'meadow', maxLevel: 2, description: 'Мини-библиотека с заметками по физике и сказками.' }
+  { id: 'bookshelf_nook', name: 'Уличный книжный домик', category: 'decor', cost: 40, territory: 'meadow', maxLevel: 2, description: 'Мини-библиотека с заметками по физике и математике.' },
+  // Награды за математику
+  { id: 'math_geo_garden', name: 'Геометрический сад', category: 'nature', cost: 40, unlockTopic: 'math:areas-basic', unlockHint: 'или изучи площади в математике', territory: 'meadow', maxLevel: 3, description: 'Идеально симметричные клумбы с золотым сечением и дорожками.' },
+  { id: 'math_arch_bridge', name: 'Параболический мост', category: 'building', cost: 55, unlockTopic: 'math:quadratic-eq', unlockHint: 'или освой квадратные уравнения', territory: 'cove', maxLevel: 3, description: 'Изящный арочный мост, рассчитанный по уравнению параболы.' },
+  { id: 'math_geo_dome', name: 'Геодезический купол', category: 'building', cost: 70, unlockTopic: 'math:pythagoras', unlockHint: 'или освой теорему Пифагора', territory: 'hill', maxLevel: 3, description: 'Прочный купол из треугольников — архитектура лунных баз.' },
+  { id: 'math_fractal_spire', name: 'Фрактальное дерево', category: 'decor', cost: 50, unlockTopic: 'math:geom-prog', unlockHint: 'или изучи геометрическую прогрессию', territory: 'meadow', maxLevel: 3, description: 'Декоративный светящийся фрактал с бесконечной симметрией.' },
+  { id: 'math_nav_beacon', name: 'Навигационная башня', category: 'science', cost: 65, unlockTopic: 'math:coord-geometry', unlockHint: 'или изучи координаты и векторы', territory: 'hill', maxLevel: 3, description: 'Точная система координат и векторов для посадки ракет.' },
+  { id: 'math_pavilion', name: 'Павильон доказательств', category: 'building', cost: 80, unlockTopic: 'math:geometry-proofs', unlockHint: 'или изучи доказательства ОГЭ №24', territory: 'hill', maxLevel: 3, description: 'Исследовательское здание с чертежами Евклида и Архимеда.' }
+]
+
+export interface CrossSubjectProject {
+  id: string
+  title: string
+  subtitle: string
+  physicsTopics: string[]
+  mathTopics: string[]
+  physicsLabel: string
+  mathLabel: string
+  rewardStardust: number
+  rewardItem: string
+}
+
+export const CROSS_SUBJECT_PROJECTS: CrossSubjectProject[] = [
+  {
+    id: 'proj_rocket',
+    title: 'Постройка ракеты',
+    subtitle: 'Тяга двигателя + расчёт квадратичной траектории',
+    physicsTopics: ['newton', 'accel'],
+    mathTopics: ['quadratic-eq', 'linear-eq'],
+    physicsLabel: 'Законы Ньютона и ускорение',
+    mathLabel: 'Линейные и квадратные уравнения',
+    rewardStardust: 70,
+    rewardItem: 'mini_rocket'
+  },
+  {
+    id: 'proj_satellite',
+    title: 'Запуск спутника',
+    subtitle: 'Первая космическая скорость + круговые орбиты',
+    physicsTopics: ['gravity', 'circle'],
+    mathTopics: ['circles-angles', 'pythagoras'],
+    physicsLabel: 'Тяготение и движение по окружности',
+    mathLabel: 'Окружности и теорема Пифагора',
+    rewardStardust: 80,
+    rewardItem: 'satellite'
+  },
+  {
+    id: 'proj_moon_base',
+    title: 'Создание лунной базы',
+    subtitle: 'Энергосеть и тепловой баланс + геодезические купола',
+    physicsTopics: ['ohm', 'balance'],
+    mathTopics: ['proportions', 'areas-basic'],
+    physicsLabel: 'Закон Ома и тепловой баланс',
+    mathLabel: 'Пропорции и площади фигур',
+    rewardStardust: 90,
+    rewardItem: 'math_geo_dome'
+  },
+  {
+    id: 'proj_station',
+    title: 'Проектирование космической станции',
+    subtitle: 'Оптика и системы цепей + системы уравнений и подобие',
+    physicsTopics: ['lens', 'parallel'],
+    mathTopics: ['systems-eq', 'similarity'],
+    physicsLabel: 'Линзы и параллельные цепи',
+    mathLabel: 'Системы уравнений и подобие',
+    rewardStardust: 100,
+    rewardItem: 'math_pavilion'
+  },
+  {
+    id: 'proj_mars',
+    title: 'Исследовательская экспедиция на Марс',
+    subtitle: 'Орбитальная механика + графики, прогрессии и вероятность',
+    physicsTopics: ['orbit', 'conservation'],
+    mathTopics: ['parabola-fn', 'classical-prob'],
+    physicsLabel: 'Орбиты и сохранение энергии',
+    mathLabel: 'Параболы и теория вероятностей',
+    rewardStardust: 120,
+    rewardItem: 'math_nav_beacon'
+  }
 ]
 
 export const WORLD_THEMES: WorldThemeDef[] = [
@@ -655,7 +732,10 @@ export const COLLECTION_ITEMS: CollectionItem[] = [
   { id: 'c-secret-paper', title: 'Секрет бумажного самолётика', category: 'Открытия', secret: true, fact: 'Ты нашла пасхалку! Даже бумажный самолётик держится в воздухе благодаря подъемной силе и углу атаки.', detail: 'Тонкий сгиб крыльев меняет давление воздуха сверху и снизу.', unlockText: 'Секрет: найди кнопку в мире или изучи 1-й секрет региона', art: 'rocket', color: '#F09D78' },
   { id: 'c-secret-cat', title: 'Котёнок из созвездия Лиры', category: 'Открытия', secret: true, fact: 'Секретная карточка! Когда-то астрономы рисовали на картах даже забытое созвездие Кошки (Felis).', detail: 'Созвездия — это удобный атлас, а звёзды в них могут быть на разных расстояниях.', unlockText: 'Секрет: погладь Ори трижды', art: 'star', color: '#C695E3' },
   { id: 'c-secret-tea', title: 'Чашка чая в невесомости', category: 'Открытия', secret: true, fact: 'Секретная карточка! На МКС воду пьют из специальных чашек с острым уголком — работает смачивание и капиллярность.', detail: 'Поверхностное натяжение само тянет жидкость к краю!', unlockText: 'Секрет: открой 3 секрета на карте мира', art: 'wave', color: '#5AB79A' },
-  { id: 'c-secret-comet', title: 'Пушистый хвост кометы', category: 'Открытия', secret: true, fact: 'Секретная карточка! Хвост кометы всегда направлен от Солнца, даже когда она сама улетает от него.', detail: 'Солнечный ветер и давление света сдувают частицы пыли и газа.', unlockText: 'Секрет: сфотографируй свою планету', art: 'galaxy', color: '#E09B4B' }
+  { id: 'c-secret-comet', title: 'Пушистый хвост кометы', category: 'Открытия', secret: true, fact: 'Секретная карточка! Хвост кометы всегда направлен от Солнца, даже когда она сама улетает от него.', detail: 'Солнечный ветер и давление света сдувают частицы пыли и газа.', unlockText: 'Секрет: сфотографируй свою планету', art: 'galaxy', color: '#E09B4B' },
+  { id: 'c-math-pythagoras', title: 'Тайна теоремы Пифагора', category: 'Открытия', fact: 'У теоремы Пифагора известно более 400 различных математических доказательств!', detail: 'Она связывает геометрию треугольников, расстояния в координатах и расчёт орбит.', topicId: 'math:pythagoras', unlockText: 'Реши задачу по теореме Пифагора', art: 'discovery', color: '#0D9488' },
+  { id: 'c-math-parabola', title: 'Зеркало параболы', category: 'Открытия', fact: 'Все лучи, падающие параллельно оси параболы, отражаются точно в одну точку — фокус!', detail: 'Поэтому тарелки радиотелескопов и фары имеют форму параболоида.', topicId: 'math:quadratic-eq', unlockText: 'Реши квадратное уравнение в ORBIT Math', art: 'wave', color: '#EA580C' },
+  { id: 'c-math-fractal', title: 'Снежинка Коха', category: 'Открытия', fact: 'Фрактал имеет конечную площадь, но бесконечно длинную границу!', detail: 'На каждом шаге длина периметра умножается на 4/3 — геометрическая прогрессия в действии.', topicId: 'math:geom-prog', unlockText: 'Изучи геометрическую прогрессию', art: 'star', color: '#14B8A6' }
 ]
 
 export const ACHIEVEMENTS: AchievementDef[] = [
@@ -676,7 +756,11 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'mission_trio', title: 'Командир миссий', description: 'Пройти 3 разные игровые физические миссии.', category: 'Перенос', color: '#5D7EC9', icon: 'flag', stardust: 50 },
   { id: 'world_decorator', title: 'Архитектор планеты', description: 'Обустроить планету, добавив новые предметы или улучшения.', category: 'Настойчивость', color: '#439E84', icon: 'home', stardust: 25 },
   { id: 'first_exam', title: 'Смелый пробник', description: 'Полностью завершить свой первый пробный вариант ОГЭ.', category: 'Рекорды', color: '#8363CA', icon: 'shield', stardust: 60 },
-  { id: 'ori_friend', title: 'Дружба с Ори', description: 'Пообщаться с Ори и заглянуть в гости на планету.', category: 'Настойчивость', color: '#DF8B73', icon: 'smile', stardust: 20 }
+  { id: 'ori_friend', title: 'Дружба с Ори', description: 'Пообщаться с Ори и заглянуть в гости на планету.', category: 'Настойчивость', color: '#DF8B73', icon: 'smile', stardust: 20 },
+  { id: 'math_pioneer', title: 'Исследователь математики', description: 'Решить первую самостоятельную задачу в модуле ORBIT Math.', category: 'Понимание', color: '#0D9488', icon: 'spark', stardust: 30 },
+  { id: 'geometry_guardian', title: 'Страж геометрии', description: 'Освоить или уверенно решить задачи по геометрии ОГЭ (порог ≥ 2 б.).', category: 'Понимание', color: '#0891B2', icon: 'compass', stardust: 45 },
+  { id: 'proof_architect', title: 'Архитектор доказательств', description: 'Безошибочно собрать геометрическое доказательство в тренажёре.', category: 'Перенос', color: '#14B8A6', icon: 'shield', stardust: 45 },
+  { id: 'dual_scientist', title: 'Учёный двух миров', description: 'Решить самостоятельные задачи и по физике, и по математике!', category: 'Перенос', color: '#EA580C', icon: 'rocket', stardust: 60 }
 ]
 
 export const ORI_LINES = {

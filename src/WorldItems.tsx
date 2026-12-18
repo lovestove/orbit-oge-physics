@@ -260,6 +260,61 @@ export function WorldItemArt({ id, level = 1, evening = false, size = 68 }: { id
           <rect x="46" y="35" width="7" height="17" rx="1" fill="#F7D57E" stroke={INK} strokeWidth="1.5" />
         </g>
       )}
+      {id === 'math_geo_garden' && (
+        <g>
+          <polygon points="45,22 74,45 45,74 16,45" fill="#A7F3D0" stroke={INK} strokeWidth="2.2" strokeLinejoin="round" />
+          <polygon points="45,32 64,45 45,64 26,45" fill="#5EEAD4" stroke={INK} strokeWidth="1.8" />
+          <circle cx="45" cy="48" r="6" fill="#FDE68A" stroke={INK} strokeWidth="1.8" />
+        </g>
+      )}
+      {id === 'math_arch_bridge' && (
+        <g>
+          <path d="M12 68 Q45 24 78 68" fill="none" stroke="#0D9488" strokeWidth="6" strokeLinecap="round" />
+          <path d="M12 68 Q45 24 78 68" fill="none" stroke={INK} strokeWidth="2" />
+          <line x1="12" y1="68" x2="78" y2="68" stroke={INK} strokeWidth="2.6" />
+          <line x1="28" y1="54" x2="28" y2="68" stroke={INK} strokeWidth="2" />
+          <line x1="45" y1="46" x2="45" y2="68" stroke={INK} strokeWidth="2" />
+          <line x1="62" y1="54" x2="62" y2="68" stroke={INK} strokeWidth="2" />
+        </g>
+      )}
+      {id === 'math_geo_dome' && (
+        <g>
+          <path d="M16 70 A29 29 0 0 1 74 70 Z" fill="#CCFBF1" stroke={INK} strokeWidth="2.4" />
+          <path d="M16 70 L32 45 L45 70 L58 45 L74 70 M32 45 L58 45 M45 41 L32 45 M45 41 L58 45" fill="none" stroke="#0D9488" strokeWidth="1.8" />
+          <rect x="14" y="69" width="62" height="7" rx="3" fill="#99F6E4" stroke={INK} strokeWidth="2" />
+        </g>
+      )}
+      {id === 'math_fractal_spire' && (
+        <g>
+          <line x1="45" y1="78" x2="45" y2="46" stroke="#0F766E" strokeWidth="3.5" strokeLinecap="round" />
+          <line x1="45" y1="48" x2="27" y2="30" stroke="#14B8A6" strokeWidth="2.8" strokeLinecap="round" />
+          <line x1="45" y1="48" x2="63" y2="30" stroke="#14B8A6" strokeWidth="2.8" strokeLinecap="round" />
+          <line x1="27" y1="30" x2="18" y2="18" stroke="#5EEAD4" strokeWidth="2" strokeLinecap="round" />
+          <line x1="27" y1="30" x2="34" y2="16" stroke="#5EEAD4" strokeWidth="2" strokeLinecap="round" />
+          <line x1="63" y1="30" x2="56" y2="16" stroke="#5EEAD4" strokeWidth="2" strokeLinecap="round" />
+          <line x1="63" y1="30" x2="72" y2="18" stroke="#5EEAD4" strokeWidth="2" strokeLinecap="round" />
+          <circle cx="18" cy="18" r="3" fill="#FCD34D" />
+          <circle cx="72" cy="18" r="3" fill="#FCD34D" />
+          <circle cx="34" cy="16" r="3" fill="#F9A8D4" />
+          <circle cx="56" cy="16" r="3" fill="#F9A8D4" />
+        </g>
+      )}
+      {id === 'math_nav_beacon' && (
+        <g>
+          <polygon points="34,78 45,24 56,78" fill="#E0F2FE" stroke={INK} strokeWidth="2.3" strokeLinejoin="round" />
+          <circle cx="45" cy="22" r="7" fill="#FDBA74" stroke={INK} strokeWidth="2" />
+          <circle cx="45" cy="22" r="14" fill="none" stroke="#14B8A6" strokeWidth="1.6" strokeDasharray="4 3" />
+        </g>
+      )}
+      {id === 'math_pavilion' && (
+        <g>
+          <rect x="20" y="42" width="50" height="34" rx="4" fill="#F0FDFA" stroke={INK} strokeWidth="2.3" />
+          <polygon points="14,44 45,20 76,44" fill="#2DD4BF" stroke={INK} strokeWidth="2.3" strokeLinejoin="round" />
+          <line x1="30" y1="44" x2="30" y2="76" stroke={INK} strokeWidth="2" />
+          <line x1="45" y1="44" x2="45" y2="76" stroke={INK} strokeWidth="2" />
+          <line x1="60" y1="44" x2="60" y2="76" stroke={INK} strokeWidth="2" />
+        </g>
+      )}
     </svg>
   )
 }

@@ -1,0 +1,83 @@
+.lg { display: grid; gap: 14px; max-width: 760px; margin-inline: auto; }
+.lg-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.lg-steps li { display: grid; justify-items: center; gap: 6px; position: relative; font-size: 12px; color: var(--muted); text-align: center; }
+.lg-steps li::before { content: ''; position: absolute; top: 15px; left: -50%; width: 100%; height: 3px; background: var(--line-strong); z-index: 0; }
+.lg-steps li:first-child::before { display: none; }
+.lg-steps li.is-done::before, .lg-steps li.is-now::before { background: var(--text); }
+.lg-steps button { position: relative; z-index: 1; width: 32px; height: 32px; min-height: 32px; padding: 0; border-radius: 50%; font-size: 14px; }
+.lg-steps .is-now button { background: var(--yellow); border-color: var(--yellow); color: #1D1D1D; }
+.lg-steps .is-done button { background: var(--dark); color: var(--bg); border-color: var(--dark); }
+.lg-steps .is-now span { color: var(--text); font-weight: 700; }
+
+.lg-card { background: var(--panel); border: 1px solid var(--line); border-radius: 24px; padding: clamp(16px, 3vw, 28px); display: grid; gap: 14px; min-width: 0; }
+.lg-card h2 { margin: 0; }
+.lg-card h3, .lg-card p { margin: 0; }
+.lg-kicker { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.lg-hook { font-size: 18px; line-height: 1.45; font-weight: 500; }
+.lg-q { font-size: 17px; line-height: 1.4; }
+.lg-note, .lg-wait { color: var(--muted); font-size: 13.5px; text-align: center; margin: 0; }
+.lg-analogy { display: flex; gap: 12px; background: var(--sun); border-radius: 16px; padding: 14px 16px; color: var(--text); }
+.lg-analogy svg { color: #B38600; margin-top: 2px; }
+.lg-analogy p { margin: 2px 0 6px; }
+.lg-analogy small { color: var(--muted); }
+
+.lg-options { display: grid; gap: 8px; }
+.lg-options button { justify-content: flex-start; text-align: left; min-height: 48px; border-radius: 14px; font-size: 15px; font-weight: 550; }
+.lg-options button.is-picked { background: var(--dark); border-color: var(--dark); color: var(--bg); }
+
+.lg-stage { background: var(--bg-soft); border-radius: 18px; padding: 8px; overflow: hidden; }
+.lg-now { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; background: var(--surface); border-radius: 14px; padding: 12px 16px; }
+.lg-now span { color: var(--muted); font-size: 13px; }
+.lg-now strong { font-size: 22px; letter-spacing: -.02em; }
+.lg-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.lg-duo button { min-height: 52px; border-radius: 14px; font-size: 14.5px; }
+.lg-duo button.is-on { box-shadow: 0 0 0 2px var(--text) inset; }
+.lg-compare { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; background: var(--surface); border-radius: 16px; padding: 14px; }
+.lg-compare > div { display: grid; gap: 2px; }
+.lg-compare small { color: var(--muted); }
+.lg-compare b { font-size: 17px; }
+.lg-compare span { font-size: 14px; color: var(--muted); }
+.lg-compare.is-final { outline: 2px solid var(--yellow); }
+.lg-ratio { grid-column: 1 / -1; text-align: center; font-weight: 650; font-size: 14.5px; }
+.lg-verdict { display: flex; gap: 12px; border-radius: 16px; padding: 14px 16px; align-items: flex-start; }
+.lg-verdict.ok { background: var(--mint); color: var(--mint-ink); }
+.lg-verdict.miss { background: var(--sun); color: var(--sun-ink); }
+.lg-verdict p { margin: 2px 0 0; }
+
+.lg-controls { display: grid; gap: 14px; }
+.lg-control { display: grid; gap: 6px; font-weight: 500; }
+.lg-control.is-main { background: var(--surface); border-radius: 16px; padding: 12px 14px; }
+.lg-control-head { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 600; }
+.lg-control-head b { font-size: 16px; }
+.lg-slider { display: grid; grid-template-columns: 44px 1fr 44px; gap: 10px; align-items: center; }
+.lg-slider button { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; }
+.lg-slider input[type="range"] { width: 100%; height: 44px; accent-color: var(--text); }
+.lg-reset { justify-self: start; background: var(--surface); border: 0; }
+
+.lg-finding { display: flex; gap: 12px; background: var(--sun); border-radius: 16px; padding: 14px 16px; font-size: 16px; line-height: 1.45; }
+.lg-chartbox { display: grid; gap: 6px; background: var(--bg-soft); border-radius: 16px; padding: 12px; }
+.lg-chartbox small { color: var(--muted); }
+.lg-formula { display: grid; gap: 4px; background: var(--surface); border-radius: 16px; padding: 14px 16px; }
+.lg-formula span, .lg-formula small { color: var(--muted); font-size: 13px; }
+.lg-formula strong { font-size: 22px; letter-spacing: -.01em; }
+.lg-more { background: var(--surface); border-radius: 14px; padding: 10px 14px; }
+.lg-more summary { cursor: pointer; font-weight: 600; }
+.lg-more p { margin: 8px 0 4px; }
+
+.lg-given { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.lg-given li { display: flex; justify-content: space-between; gap: 10px; background: var(--surface); border-radius: 12px; padding: 10px 14px; }
+.lg-answer { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; }
+.lg-answer input { min-height: 48px; font-size: 18px; }
+.lg-answer button { min-height: 48px; }
+.lg-link { justify-self: start; background: transparent; border: 0; color: var(--accent); padding: 4px 0; min-height: 0; }
+.lg-hintbox { background: var(--surface); border-radius: 12px; padding: 10px 14px; }
+.lg-actions-end { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.lg-nav { display: flex; justify-content: space-between; gap: 10px; position: sticky; bottom: 78px; z-index: 5; }
+.lg-nav button { min-height: 50px; padding-inline: 20px; }
+.lg-nav .primary { margin-left: auto; }
+.lab-mode { display: inline-flex; background: var(--surface); border-radius: 999px; padding: 3px; gap: 2px; margin: 0 0 14px; }
+.lab-mode button { border: 0; background: transparent; border-radius: 999px; min-height: 36px; padding: 6px 16px; }
+.lab-mode button[aria-pressed="true"] { background: var(--panel); color: var(--text); box-shadow: 0 0 0 1px var(--line-strong) inset; }
+@media (min-width: 900px) { .lg-nav { bottom: 16px; } }
+@media (max-width: 520px) { .lg-duo { grid-template-columns: 1fr; } }

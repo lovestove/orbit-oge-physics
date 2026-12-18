@@ -18,6 +18,7 @@ import { labs, network, type Model, type Control } from "./physics";
 import { Diagram, fmt } from "./LabDrawing";
 import { observations } from "./observations";
 import "./lab.css";
+import { LabGuide } from "./LabGuide";
 export { labs };
 interface Props {
   id: string;
@@ -25,6 +26,7 @@ interface Props {
   onRecord: (id: string, note: string) => void;
   embedded?: boolean;
 }
+let guidedPref = (() => { try { return localStorage.getItem("orbit-lab-guided") !== "0"; } catch { return true; } })();
 const groups = [...new Set(labs.map((l) => l.group))];
 const kinds = ["Последовательно", "Параллельно"];
 
@@ -33,6 +35,8 @@ export function Lab({ id, onSelect, onRecord, embedded }: Props) {
   const lab = labs[idx] ?? labs[0];
   const [groupFilter, setGroup] = useState("Все");
   const [showCatalog, setCatalog] = useState(false);
+  const [guided, setGuidedState] = useState(guidedPref);
+  const setGuided = (g: boolean) => { guidedPref = g; setGuidedState(g); try { localStorage.setItem("orbit-lab-guided", g ? "1" : "0"); } catch { /* приватный режим */ } };
 
   const visibleLabs =
     groupFilter === "Все"
@@ -126,12 +130,22 @@ export function Lab({ id, onSelect, onRecord, embedded }: Props) {
           )}
         </div>
       )}
-      <Bench key={lab.id} lab={lab} onRecord={onRecord} />
+      {!embedded && (
+        <div className="lab-mode" role="group" aria-label="Режим опыта">
+          <button type="button" aria-pressed={guided} onClick={() => setGuided(true)}>Пошагово</button>
+          <button type="button" aria-pressed={!guided} onClick={() => setGuided(false)}>Свободно</button>
+        </div>
+      )}
+      {!embedded && guided ? (
+        <LabGuide key={lab.id} lab={lab} onRecord={onRecord} onNext={() => onSelect(nextLab.id)} />
+      ) : (
+        <Bench key={lab.id} lab={lab} onRecord={onRecord} />
+      )}
     </section>
   );
 }
 
-function snap(n: number, [, min, max, , step]: Control) {
+export function snap(n: number, [, min, max, , step]: Control) {
   return +Math.min(
     max,
     Math.max(min, min + Math.round((n - min) / step) * step),
@@ -494,7 +508,7 @@ function Readings({ v: [u, a, b, c, pair, outer] }: { v: number[] }) {
     </div>
   );
 }
-function Chart({
+export function Chart({
   l,
   v,
   set,

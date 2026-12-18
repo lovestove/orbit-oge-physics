@@ -1,0 +1,971 @@
+import { useState } from 'react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Check,
+  ChevronRight,
+  Compass,
+  Lightbulb,
+  Network,
+  Sigma,
+  Sparkles,
+  Zap,
+  ShieldCheck,
+  Shapes,
+  LineChart,
+  Eye,
+  AlertCircle,
+  Link2
+} from 'lucide-react'
+import { useData, getMath, saveMath, getGame, emitGame, save } from '../../../store'
+import { MATH_TOPICS, MATH_SECTIONS, findMathTopic, validateMathGraph } from '../curriculum'
+import { generateMathTask, validMathTask } from '../generators'
+import { checkMathAnswer } from '../cas'
+import { mathSkills, rankMath, unresolvedMath, findRootCause } from '../model'
+import { MATH_ERROR_CATEGORIES, type MathEntry, type MathErrorCategory, type MathTopic } from '../types'
+import { issueMath, advanceMath, startMath, goHash } from '../mathActions'
+import { MathEditor } from './MathEditor'
+import { VisualMathLab, type VisualModelId } from './VisualMathLab'
+import { GeometryLab, type GeometryTheoremId } from './GeometryLab'
+import { FunctionLab } from './FunctionLab'
+import { ProofTrainer } from './ProofTrainer'
+import { FluencyTrainer } from './FluencyTrainer'
+import { Ori } from '../../../Ori'
+import { ORI_LINES } from '../../../gameData'
+import { playCorrect, playGentle, playTap } from '../../../sound'
+import { calendar } from '../../../model'
+import { getLinksForMathTopic } from '../../../core/crossSubject'
+import { mathExamSpec } from '../examSpec'
+
+const HINT_NAMES = [
+  'Что известно',
+  'Цель задачи',
+  'Подходящее понятие',
+  'Свойство / формула',
+  'Первое действие',
+  'Часть решения',
+  'Полный разбор'
+]
+
+export function MathLearnTabs({ active }: { active: 'theory' | 'route' | 'map' | 'formulas' }) {
+  const items = [
+    ['theory', 'Учебник', BookOpen],
+    ['route', 'Маршрут', Compass],
+    ['map', 'Карта знаний', Network],
+    ['formulas', 'Формулы', Sigma]
+  ] as const
+  return (
+    <div className="subtabs" role="tablist" aria-label="Разделы обучения математике">
+      {items.map(([k, label, Icon]) => (
+        <a key={k} href={`#${k}`} role="tab" aria-selected={active === k} className={active === k ? 'is-active' : ''}>
+          <Icon size={16} /> {label}
+        </a>
+      ))}
+    </div>
+  )
+}
+
+export function MathPracticeTabs({ active }: { active: 'practice' | 'fluency' | 'proofs' | 'review' | 'errors' }) {
+  const items = [
+    ['practice', 'Задачи'],
+    ['fluency', 'Счёт'],
+    ['proofs', 'Доказательства'],
+    ['review', 'Повторение'],
+    ['errors', 'Ошибки']
+  ] as const
+  return (
+    <div className="subtabs" role="tablist" aria-label="Разделы практики по математике">
+      {items.map(([k, label]) => (
+        <a key={k} href={`#${k}`} role="tab" aria-selected={active === k} className={active === k ? 'is-active' : ''}>
+          {label}
+        </a>
+      ))}
+      <a href="#exam">Варианты ОГЭ →</a>
+    </div>
+  )
+}
+
+// ── 9-Level Interactive Math Lesson ─────────────────────────────────────────
+
+export function MathLearn({ topic }: { topic: MathTopic }) {
+  useData()
+  const m = getMath()
+  const s = m.session
+  const assigned = s?.stage === 'learn' && s.focus === topic.id
+  const [scafInput, setScafInput] = useState('')
+  const [scafState, setScafState] = useState<'idle' | 'ok' | 'err'>('idle')
+  const [method, setMethod] = useState('Текст')
+  const physicsLinks = getLinksForMathTopic(topic.id)
+
+  const begin = () => {
+    emitGame({ id: `math-lesson:${topic.id}`, type: 'lesson_completed', topicId: `math:${topic.id}` })
+    if (assigned && s) saveMath({ session: { ...s, stage: 'solve' } })
+    issueMath(topic.id, 1, assigned ? 'session' : 'practice', { method })
+  }
+
+  const checkScaffold = (e: React.FormEvent) => {
+    e.preventDefault()
+    const clean = scafInput.trim().toLowerCase().replaceAll(',', '.').replace(/\s+/g, ' ')
+    const target = topic.scaffold.answer.trim().toLowerCase().replaceAll(',', '.').replace(/\s+/g, ' ')
+    setScafState(clean === target ? 'ok' : 'err')
+  }
+
+  return (
+    <div className="reading stack">
+      <div className="row">
+        <a href="#theory" className="back-link"><ArrowLeft size={16} /> Учебник математики · {topic.section}</a>
+        <a href={`#map/${topic.id}`} className="back-link"><Network size={15} /> На карте знаний</a>
+      </div>
+
+      <div className="lesson-hero">
+        <span className="pill-soft">
+          {topic.section} · {topic.isGeometry ? 'Геометрия ОГЭ' : 'Алгебра / Практика'} · № {topic.numbers.join(', ')} ОГЭ
+        </span>
+        <h1>{topic.title}</h1>
+        {topic.prereq.length > 0 && (
+          <div className="flex">
+            <small>Предварительные навыки:</small>
+            {topic.prereq.map(pid => (
+              <a key={pid} className="topic-chip" href={`#lesson/${pid}`}>{findMathTopic(pid).title}</a>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Level 1 & 2: Why needed + Intuition */}
+      <section className="cozy-card stack">
+        <h2>1–2. Зачем это нужно и главная идея</h2>
+        <p style={{ margin: 0 }}><strong>Зачем:</strong> {topic.whyNeeded}</p>
+        <p style={{ margin: 0 }}><strong>Интуиция:</strong> {topic.intuition}</p>
+      </section>
+
+      {/* Level 3: Interactive Visual / Dynamic Geometry / Function Model */}
+      <details className="cozy-card" open onToggle={e => { if (e.currentTarget.open) setMethod('Визуализация') }}>
+        <summary style={{ fontWeight: 700, cursor: 'pointer' }}>
+          <Eye size={16} /> 3. Интерактивная визуальная модель (попробуй подвигать!)
+        </summary>
+        <div style={{ marginTop: 12 }}>
+          {topic.visualType === 'geometry' && <GeometryLab initial={(topic.visualId as GeometryTheoremId) || 'pythagoras'} embedded />}
+          {topic.visualType === 'functions' && <FunctionLab embedded />}
+          {topic.visualType === 'proof' && <ProofTrainer />}
+          {topic.visualType === 'visual' && <VisualMathLab initial={(topic.visualId as VisualModelId) || 'quadratic'} embedded />}
+        </div>
+      </details>
+
+      {/* Level 4 & 5: Formal definition + Why it works (Proof) */}
+      <section className="cozy-card stack">
+        <h2>4–5. Формальное правило и почему оно работает</h2>
+        <div className="formula-card">{topic.formula}</div>
+        <p style={{ margin: 0 }}>{topic.formal}</p>
+        <div className="pill-note" style={{ margin: 0 }}>
+          <strong>Почему это работает (обоснование):</strong> {topic.proofWhy}
+        </div>
+      </section>
+
+      {/* Level 6: Worked Examples */}
+      <section className="cozy-card stack">
+        <h2>6. Разобранные примеры</h2>
+        {topic.examples.map((ex, idx) => (
+          <div key={idx} className="example-block stack" style={{ gap: 6 }}>
+            <b>{ex.title}: {ex.problem}</b>
+            <ol className="solve-steps" style={{ margin: 0 }}>
+              {ex.steps.map((st, i) => <li key={i}>{st}</li>)}
+            </ol>
+            <small className="muted">Почему так: {ex.why} · <b>Ответ: {ex.answer}</b></small>
+          </div>
+        ))}
+      </section>
+
+      {/* Level 7: Scaffolded Practice (Guidance Fading) */}
+      <section className="cozy-card stack">
+        <h2>7. Пробный шаг с опорой (заверши решение)</h2>
+        <p style={{ margin: 0 }}><strong>{topic.scaffold.prompt}</strong></p>
+        <div className="stack" style={{ gap: 4 }}>
+          {topic.scaffold.givenSteps.map((st, i) => <small key={i} className="muted">{st}</small>)}
+        </div>
+        <form className="flex" onSubmit={checkScaffold}>
+          <input
+            aria-label={topic.scaffold.blankPrompt}
+            placeholder={topic.scaffold.blankPrompt}
+            value={scafInput}
+            style={{ flex: 1 }}
+            onChange={e => { setScafInput(e.target.value); setScafState('idle') }}
+          />
+          <button type="submit">Проверить шаг</button>
+        </form>
+        {scafState === 'ok' && <small className="ok" style={{ fontWeight: 700 }}><Check size={14} /> Отлично! Теперь переходи к самостоятельной задаче.</small>}
+        {scafState === 'err' && <small className="accent">Подсказка: {topic.scaffold.hint}</small>}
+      </section>
+
+      {/* Level 8 & 9: OGE Exam + Deep Engineering / Space + Cross-Subject Physics links */}
+      <section className="cozy-card stack">
+        <h2>8–9. На ОГЭ · № {topic.numbers.join(', ')} и углубление</h2>
+        <p style={{ margin: 0 }}>{topic.exam}</p>
+        <p className="trap-note" style={{ margin: 0 }}>{topic.trap}</p>
+        <details>
+          <summary>Космос, ракетостроение и углубление</summary>
+          <p style={{ margin: '8px 0 0' }}>{topic.deep}</p>
+        </details>
+        {physicsLinks.length > 0 && (
+          <div className="pill-note" style={{ margin: 0 }}>
+            <Link2 size={14} style={{ marginRight: 6 }} />
+            <strong>Связь с физикой в ORBIT:</strong> {physicsLinks.map(l => l.physicsLabel).join('; ')}
+          </div>
+        )}
+      </section>
+
+      <div className="flex">
+        <button className="primary" onClick={begin}>Решить самостоятельно <ArrowRight size={18} /></button>
+        <button onClick={() => issueMath(topic.id, 1, 'fact')}>Повторить по карточке</button>
+      </div>
+    </div>
+  )
+}
+
+// ── Math Focus Solve Screen (with MathEditor + CAS + 7 hints + Root-Cause) ──
+
+export function MathSolve() {
+  useData()
+  const m = getMath()
+  const d = m.draft
+  const s = m.session
+  const game = getGame()
+  const [message, setMessage] = useState('')
+
+  if (!d) return <div className="cozy-card"><a href="#practice">Выбрать задание по математике →</a></div>
+
+  const t = findMathTopic(d.id)
+  const fact = d.kind === 'fact'
+  const inSession = d.kind === 'session' || d.kind === 'diagnostic' || d.kind === 'cross_repair'
+  const q = generateMathTask(d.id, d.seed, d.level, Boolean(d.holdout))
+  const c = d.checked
+  const totalSteps = inSession && s ? (s.returnToPhysicsTopic ? 2 : s.diagnostic ? 6 : Math.max(2, Math.ceil(s.minutes / 3))) : 0
+
+  const update = (patch: Partial<typeof d>) => saveMath({ draft: { ...getMath().draft!, ...patch } })
+
+  function mark(ok: boolean, error?: MathErrorCategory) {
+    const cur = getMath().draft!
+    const prevLogs = getMath().log.filter(x => x.id === d!.id)
+    const wasOpenError = unresolvedMath(getMath().log).some(x => x.id === d!.id)
+    const hadPrevOk = prevLogs.some(x => x.ok && Date.now() - x.at >= 2 * 86400000)
+    const prevSkill = mathSkills(getMath().log)[d!.id]
+
+    const e: MathEntry = {
+      at: Date.now(),
+      id: d!.id,
+      seed: d!.seed,
+      task: fact ? `${d!.id}-fact-${d!.seed % 4}` : q.id,
+      template: fact ? 'fact' : q.template,
+      family: fact ? 'fact' : q.family,
+      holdout: Boolean(d!.holdout),
+      kind: d!.kind,
+      ok,
+      hints: cur.hints,
+      confidence: cur.confidence,
+      seconds: cur.seconds,
+      difficulty: d!.level,
+      n: q.number,
+      error,
+      method: cur.method,
+      experimentArm: cur.experimentArm
+    }
+
+    const nextLog = [...getMath().log, e]
+    saveMath({ draft: { ...cur, checked: e }, log: nextLog })
+
+    const nextSkill = mathSkills(nextLog)[d!.id]
+    if (ok) {
+      playCorrect()
+      if (!cur.hints) {
+        emitGame({ id: `msol:${e.at}`, type: 'independent_solution', topicId: `math:${d!.id}`, difficulty: d!.level, template: e.template, at: e.at })
+        if (wasOpenError) emitGame({ id: `mrepair:${d!.id}:${e.at}`, type: 'misconception_resolved', topicId: `math:${d!.id}`, at: e.at })
+        if (hadPrevOk) emitGame({ id: `mretain:${d!.id}:${calendar(e.at)}`, type: 'knowledge_retained', topicId: `math:${d!.id}`, at: e.at })
+      } else {
+        emitGame({ id: `masst:${e.at}`, type: 'assisted_solution', topicId: `math:${d!.id}`, difficulty: d!.level, at: e.at })
+      }
+      if (!prevSkill?.mastered && nextSkill?.mastered) {
+        emitGame({ id: `mmaster:${d!.id}`, type: 'skill_mastered', topicId: `math:${d!.id}`, at: e.at })
+      }
+    } else {
+      playGentle()
+    }
+  }
+
+  const cards = [
+    ['Вспомни формулу или теорему', t.formula],
+    ['Объясни своими словами, почему это правило работает', t.proofWhy],
+    ['Какая главная ловушка встречается в этой теме на ОГЭ?', t.trap],
+    ['Сформулируй строгое определение / условия применимости', t.formal]
+  ]
+  const card = cards[d.seed % cards.length]
+  const rootCause = c && !c.ok ? findRootCause(t.id, getMath().log) : null
+
+  const next = () => {
+    setMessage('')
+    if (inSession) advanceMath()
+    else if (fact) goHash('review')
+    else issueMath(t.id, (c?.ok && !c.hints ? Math.min(d.level + 1, 3) : d.level) as 1 | 2 | 3, d.kind)
+  }
+
+  const oriLine = c
+    ? c.ok
+      ? c.hints ? ORI_LINES.solvedHint[d.seed % ORI_LINES.solvedHint.length] : ORI_LINES.solvedSolo[d.seed % ORI_LINES.solvedSolo.length]
+      : ORI_LINES.errorSupport[d.seed % ORI_LINES.errorSupport.length]
+    : ''
+
+  return (
+    <div className="solve-focus stack narrow" key={d.seed}>
+      <div className="solve-topbar row">
+        <a href={inSession ? '#today' : '#practice'} className="back-link"><ArrowLeft size={16} /> Выйти с сохранением</a>
+        {inSession && s ? (
+          <div className="solve-prog">
+            <span>{s.returnToPhysicsTopic ? 'Мост к физике' : s.diagnostic ? 'Диагностика' : 'Занятие'} · {s.count + 1} из {totalSteps}</span>
+            <div className="mini-bar" style={{ width: 96 }}><i style={{ width: `${Math.min(100, ((s.count + (c ? 1 : 0)) / Math.max(1, totalSteps)) * 100)}%` }} /></div>
+          </div>
+        ) : <span className="muted">{t.section}</span>}
+      </div>
+
+      <section className="cozy-card stack solve-card">
+        <div className="row">
+          <span className="pill-soft">
+            {fact ? 'Карточка памяти' : d.kind === 'diagnostic' ? 'Диагностика без подсказок' : d.holdout ? `${t.title} · Контроль переноса` : t.title}
+          </span>
+          {!fact && <small>№ {q.number} ОГЭ · Уровень {d.level}</small>}
+        </div>
+
+        {fact ? (
+          <>
+            <h2 style={{ margin: 0 }}>{t.title}</h2>
+            <p className="solve-prompt">{card[0]}</p>
+            {!d.value ? (
+              <button className="primary" onClick={() => update({ value: 'открыто' })}>Сравнить с ответом</button>
+            ) : (
+              <>
+                <div className="formula-card">{card[1]}</div>
+                {!c && (
+                  <div className="flex">
+                    <button onClick={() => mark(false, 'Неправильная формула')}>Нужно повторить</button>
+                    <button className="primary" onClick={() => mark(true)}>Вспомнила</button>
+                  </div>
+                )}
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="solve-prompt">{q.text}</p>
+            {q.svg && <div className="solveArt" style={{ display: 'flex', justifyContent: 'center' }} dangerouslySetInnerHTML={{ __html: q.svg }} />}
+            <form
+              className="stack"
+              onSubmit={e => {
+                e.preventDefault()
+                if (c) return
+                try {
+                  const res = checkMathAnswer(d.value, q)
+                  setMessage(res.reason || '')
+                  mark(res.ok, res.error)
+                } catch (err) {
+                  setMessage((err as Error).message)
+                }
+              }}
+            >
+              <MathEditor
+                value={d.value}
+                onChange={v => { setMessage(''); update({ value: v }) }}
+                readOnly={Boolean(c)}
+                initialExpression={d.kind !== 'diagnostic' ? q.initialExpression : undefined}
+                steps={d.stepLines || []}
+                onStepsChange={lines => update({ stepLines: lines })}
+              />
+              {message && <span role="alert">{message}</span>}
+              {!c && (
+                <>
+                  <div className="flex">
+                    <small>Уверенность:</small>
+                    {['Низкая', 'Средняя', 'Высокая'].map((v, i) => (
+                      <button type="button" key={v} aria-pressed={i + 1 === d.confidence} onClick={() => update({ confidence: i + 1 })}>{v}</button>
+                    ))}
+                  </div>
+                  <div className="flex">
+                    <button className="primary">Проверить</button>
+                    {d.kind !== 'diagnostic' && d.hints < 7 && (
+                      <button type="button" onClick={() => { update({ hints: d.hints + 1 }); playTap() }}>
+                        <Lightbulb size={18} /> Подсказка {d.hints + 1}/7
+                      </button>
+                    )}
+                    <button type="button" onClick={() => mark(false, 'Понимание условия')}>Не знаю</button>
+                  </div>
+                </>
+              )}
+            </form>
+            {!c && q.hints.slice(0, d.hints).map((h, i) => (
+              <div key={i} className="hint-card"><b className="accent">{i + 1}. {HINT_NAMES[i]}</b><p style={{ margin: '4px 0 0' }}>{h}</p></div>
+            ))}
+          </>
+        )}
+      </section>
+
+      {c && (
+        <section className={`cozy-card stack solve-result ${c.ok ? 'is-ok' : 'is-soft'}`} role="status">
+          <div className="row" style={{ alignItems: 'center' }}>
+            <div>
+              <h2 className={c.ok ? 'ok' : 'accent'} style={{ margin: 0 }}>
+                {c.ok ? (c.hints ? 'Верно с поддержкой' : 'Верно!') : (fact ? 'Вернёмся к карточке' : 'Разберём решение')}
+              </h2>
+              {game.mode !== 'focus' && <p style={{ margin: '4px 0 0', color: 'var(--muted)' }}>{game.pet.name}: {oriLine}</p>}
+            </div>
+            {game.mode !== 'focus' && <Ori body={game.pet.body} hat={game.pet.hat} neck={game.pet.neck} prop={game.pet.prop} mood={c.ok ? 'happy' : 'support'} size={72} />}
+          </div>
+
+          {!fact && (
+            <>
+              <div className="formula-card">Ответ: {q.answer}</div>
+              {!c.ok && (
+                <>
+                  <label>
+                    Категория ошибки (20 типов)
+                    <select
+                      value={c.error || 'Арифметика'}
+                      onChange={e => {
+                        const checked = { ...c, error: e.target.value as MathErrorCategory }
+                        saveMath({ draft: { ...d, checked }, log: getMath().log.map(x => x.at === c.at ? checked : x) })
+                      }}
+                    >
+                      {Object.keys(MATH_ERROR_CATEGORIES).map(k => <option key={k}>{k}</option>)}
+                    </select>
+                  </label>
+                  <p style={{ margin: 0 }}>{MATH_ERROR_CATEGORIES[c.error || 'Арифметика']}</p>
+                  {rootCause && rootCause.suspectedTopicId !== t.id && (
+                    <div className="pill-note row" style={{ margin: 0 }}>
+                      <span><strong>Первопричина:</strong> {rootCause.reason}</span>
+                      <button type="button" onClick={() => issueMath(rootCause.suspectedTopicId, 1, 'repair')}>
+                        Закрыть пробел →
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+              <ol className="solve-steps">{q.steps.map((v, i) => <li key={i}>{v}</li>)}</ol>
+              <small>{q.source} · {q.criteria}</small>
+            </>
+          )}
+
+          <div className="flex">
+            <button className="primary" onClick={next}>{inSession ? 'Дальше' : fact ? 'К повторению' : 'Новая задача'} <ArrowRight size={18} /></button>
+            {!inSession && <a className="btn" href={'#lesson/' + t.id}>К теории</a>}
+          </div>
+        </section>
+      )}
+    </div>
+  )
+}
+
+// ── Math Summary (including Cross-Subject Transfer return to Physics!) ──────
+
+export function MathSummary() {
+  useData()
+  const m = getMath(), s = m.session
+  const game = getGame()
+  if (!s) return <a href="#today">На главную</a>
+  const entries = m.log.slice(s.base, s.base + s.count)
+  const solo = entries.filter(e => e.ok && !e.hints).length
+
+  return (
+    <section className="narrow stack">
+      <div className="cozy-card summary-hero">
+        {game.mode !== 'focus' && <Ori body={game.pet.body} hat={game.pet.hat} neck={game.pet.neck} prop={game.pet.prop} mood="happy" size={96} />}
+        <div>
+          <h1 style={{ margin: '0 0 6px' }}>{s.returnToPhysicsTopic ? 'Математический фундамент укреплён!' : s.diagnostic ? 'Диагностика по математике завершена' : 'Итоги занятия по математике'}</h1>
+          <p style={{ margin: 0 }}>Самостоятельно решено <strong>{solo} из {entries.length}</strong>. Карта математических знаний обновлена.</p>
+        </div>
+      </div>
+
+      {s.returnToPhysicsTopic && (
+        <div className="cozy-card stack" style={{ borderColor: 'var(--accent)' }}>
+          <strong>Важный шаг переноса знаний!</strong>
+          <p style={{ margin: 0 }}>Освоение физической темы НЕ засчитывается автоматически — давай вернёмся к исходной теме физики и проверим, что теперь она решается легко!</p>
+          <button
+            type="button"
+            className="primary"
+            style={{ justifySelf: 'start' }}
+            onClick={() => {
+              save({ activeSubject: 'physics' })
+              goHash('lesson/' + s.returnToPhysicsTopic)
+            }}
+          >
+            Вернуться к физике (проверить перенос) →
+          </button>
+        </div>
+      )}
+
+      <div className="cozy-card list">
+        {entries.map(e => (
+          <a key={e.at} href={'#lesson/' + e.id}>
+            <div>{findMathTopic(e.id).title}<sub>{!e.ok ? 'Вернуться к разбору' : e.hints ? 'Решено с помощью' : 'Самостоятельно'}</sub></div>
+            <ChevronRight />
+          </a>
+        ))}
+      </div>
+
+      <div className="flex">
+        <a href="#route" className="btn primary">Маршрут математики</a>
+        <a href="#world" className="btn">Заглянуть в мой мир</a>
+      </div>
+    </section>
+  )
+}
+
+// ── Math Browse (Textbook / Route / Practice / Formulas) ────────────────────
+
+const LABELS = { theory: 'Учебник математики', practice: 'Практика по математике', formulas: 'Формулы и справочник', route: 'Персональный маршрут' }
+
+export function MathBrowse({ page }: { page: keyof typeof LABELS }) {
+  useData()
+  const m = getMath()
+  const [search, setSearch] = useState('')
+  const [section, setSection] = useState('')
+  const [ogeNum, setOge] = useState(0)
+  const [level, setLevel] = useState(0)
+
+  const plan = rankMath(m)
+  const route = page === 'route'
+  const practice = page === 'practice'
+
+  const items = (route ? plan : [...plan].sort((a, b) => a.i - b.i)).filter(({ topic: t }) =>
+    (!section || t.section === section) &&
+    (!ogeNum || t.numbers.includes(ogeNum)) &&
+    [t.title, t.formula, t.section, ...t.numbers.map(n => '№' + n)].join(' ').toLowerCase().includes(search.toLowerCase())
+  )
+
+  return (
+    <div className="stack">
+      {practice ? <MathPracticeTabs active="practice" /> : <MathLearnTabs active={page} />}
+
+      <div className="row page-head">
+        <h1>{LABELS[page]}</h1>
+        <span className="pill-soft">{MATH_TOPICS.length} тем · ОГЭ-2027 + база 5–8 кл.</span>
+      </div>
+
+      {route && (
+        <section className="cozy-card row" style={{ gap: 16 }}>
+          <div className="stack" style={{ gap: 4 }}>
+            <h2 style={{ margin: 0, fontSize: 19 }}>Персональное занятие по математике</h2>
+            <small>Адаптивный подбор с приоритетом обязательного порога геометрии (≥ 2 балла) и устранением первопричин.</small>
+          </div>
+          <div className="flex">
+            {[5, 10, 15, 30, 45, 60].map(min => <button key={min} onClick={() => startMath(false, min)}>{min} мин</button>)}
+            <button className="primary" onClick={() => startMath(false)}>Начать · {m.profile.duration} мин</button>
+          </div>
+        </section>
+      )}
+
+      {practice && (
+        <>
+          <div className="practice-banner">
+            <div>
+              <strong>ОГЭ по математике 2027: 25 заданий, 31 балл</strong>
+              <small>Тренируй любые номера № 1–25, решай 12 полных вариантов, тренируй устный счёт и доказательства № 24.</small>
+            </div>
+            <div className="flex">
+              <a className="btn primary" href="#exam/bank">Задания № 1–25</a>
+              <a className="btn" href="#exam">12 вариантов ОГЭ</a>
+            </div>
+          </div>
+          <div className="flex">
+            <button className="primary" onClick={() => startMath(true, 10)}>Адаптивная диагностика</button>
+            <a className="btn" href="#fluency"><Zap size={15} /> Тренажёр вычислений</a>
+            <a className="btn" href="#proofs"><ShieldCheck size={15} /> Тренажёр доказательств</a>
+            {m.draft && !m.draft.checked && <a className="btn" href="#solve">Вернуться к задаче</a>}
+          </div>
+        </>
+      )}
+
+      <div className="filter-bar flex">
+        <input placeholder="Тема, формула, № ОГЭ" aria-label="Поиск по математике" value={search} onChange={e => setSearch(e.target.value)} />
+        <select aria-label="Раздел" value={section} onChange={e => setSection(e.target.value)}>
+          <option value="">Все разделы</option>
+          {MATH_SECTIONS.map(sec => <option key={sec}>{sec}</option>)}
+        </select>
+        {practice && (
+          <>
+            <select aria-label="Номер ОГЭ" value={ogeNum} onChange={e => setOge(+e.target.value)}>
+              <option value={0}>Все № ОГЭ</option>
+              {Array.from({ length: 25 }, (_, i) => i + 1).map(n => <option key={n} value={n}>№ {n}</option>)}
+            </select>
+            <select aria-label="Сложность" value={level} onChange={e => setLevel(+e.target.value)}>
+              {['По уровню', 'Базовая', 'Средняя', 'Сложная'].map((v, i) => <option key={v} value={i}>{v}</option>)}
+            </select>
+          </>
+        )}
+      </div>
+
+      <div className="cozy-card list">
+        {items.map(({ topic: t, s, reason, level: rec }, i) => {
+          const inner = (
+            <>
+              <b className="tile">{s.mastered ? <Check /> : route ? i + 1 : page === 'formulas' ? 'ƒ' : <BookOpen />}</b>
+              <div>
+                {t.title}
+                {page === 'formulas' ? (
+                  <div className="formula">{t.formula}</div>
+                ) : (
+                  <sub>
+                    {t.section} · № {t.numbers.join(', ')} · {route ? reason : s.count ? `${s.diagnosis.label} (${Math.round(s.p * 100)}%)` : t.foundation ? 'Фундамент 5–8 кл.' : 'Новая тема'}
+                  </sub>
+                )}
+              </div>
+              <ChevronRight />
+            </>
+          )
+          return practice
+            ? <button key={t.id} onClick={() => issueMath(t.id, ((level || rec) as 1 | 2 | 3))}>{inner}</button>
+            : <a key={t.id} href={'#lesson/' + t.id}>{inner}</a>
+        })}
+      </div>
+    </div>
+  )
+}
+
+// ── Math Knowledge Constellation Map ────────────────────────────────────────
+
+export function MathMapPage({ id }: { id?: string }) {
+  useData()
+  const m = getMath()
+  const t = findMathTopic(id || 'quadratic-eq')
+  const model = mathSkills(m.log)
+  const [secFilter, setSecFilter] = useState('')
+  const [search, setSearch] = useState('')
+  const [zoom, setZoom] = useState(1)
+
+  const children = MATH_TOPICS.filter(k => k.prereq.includes(t.id))
+  const parents = t.prereq.map(findMathTopic)
+  const rows = [parents, [t], children]
+  const height = Math.max(300, ...rows.map(r => r.length * 76))
+  const physicsLinks = getLinksForMathTopic(t.id)
+
+  const filteredTopics = MATH_TOPICS.filter(v =>
+    (!secFilter || v.section === secFilter) &&
+    v.title.toLowerCase().includes(search.toLowerCase())
+  )
+
+  return (
+    <div className="stack">
+      <MathLearnTabs active="map" />
+      <div className="row page-head">
+        <div>
+          <h1>Математическая вселенная (Граф знаний)</h1>
+          <small className="muted">Исследуй зависимости от базовой арифметики до задач ОГЭ второй части и мостов к физике.</small>
+        </div>
+        <div className="flex">
+          <button type="button" onClick={() => setZoom(z => Math.max(0.75, z - 0.15))}>−</button>
+          <button type="button" onClick={() => setZoom(1)}>100%</button>
+          <button type="button" onClick={() => setZoom(z => Math.min(1.4, z + 0.15))}>+</button>
+        </div>
+      </div>
+
+      <div className="filter-bar flex">
+        <input placeholder="Найти навык..." value={search} onChange={e => setSearch(e.target.value)} />
+        <select value={secFilter} onChange={e => setSecFilter(e.target.value)}>
+          <option value="">Все созвездия (разделы)</option>
+          {MATH_SECTIONS.map(s => <option key={s}>{s}</option>)}
+        </select>
+        <select aria-label="Центр карты" value={t.id} onChange={e => goHash('map/' + e.target.value)}>
+          {filteredTopics.map(v => <option key={v.id} value={v.id}>{v.section} · {v.title}</option>)}
+        </select>
+      </div>
+
+      <div className="cozy-card constellation-box" style={{ overflowX: 'auto' }}>
+        <div style={{ transform: `scale(${zoom})`, transformOrigin: 'top left' }}>
+          <svg width="100%" viewBox={'0 0 600 ' + height} style={{ minWidth: 540 }}>
+            {rows.map((row, i) => row.map((node, j) => (
+              <path key={node.id} d={'M300 ' + height / 2 + ' L' + (100 + i * 200) + ' ' + (height * (j + 0.5) / Math.max(1, row.length))} stroke="var(--accent)" opacity=".45" strokeWidth="2.5" strokeDasharray="6 7" />
+            )))}
+            {rows.map((row, i) => row.map((node, j) => (
+              <foreignObject key={node.id} x={10 + i * 200} y={height * (j + 0.5) / Math.max(1, row.length) - 32} width={180} height={64}>
+                <a href={'#map/' + node.id} className={`star-node ${model[node.id]?.mastered ? 'is-mastered' : i === 1 ? 'is-focus' : ''}`}>
+                  {node.title}
+                </a>
+              </foreignObject>
+            )))}
+          </svg>
+        </div>
+      </div>
+
+      <section className="cozy-card stack">
+        <div className="row">
+          <h2 style={{ margin: 0 }}>{t.title}</h2>
+          <a className="btn primary" href={'#lesson/' + t.id}>Открыть урок →</a>
+        </div>
+        <p style={{ margin: 0 }}>{t.intuition}</p>
+        <small>
+          Диагноз модели: <b>{model[t.id].diagnosis.label}</b> · Попыток: {model[t.id].count} · Самостоятельно: {model[t.id].independent} · Перенос: {model[t.id].transfer}
+        </small>
+        <small className="muted">{model[t.id].diagnosis.advice}</small>
+        {physicsLinks.length > 0 && (
+          <div className="pill-note" style={{ margin: 0 }}>
+            <Link2 size={14} style={{ marginRight: 6 }} />
+            Межпредметная связь с физикой: {physicsLinks.map(l => l.physicsLabel).join(', ')}
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}
+
+// ── Math Spaced Repetition & 20-Category Error Collection ───────────────────
+
+export function MathReview({ page }: { page: 'review' | 'errors' }) {
+  useData()
+  const m = getMath()
+  const repair = page === 'errors'
+  const open = unresolvedMath(m.log)
+  const facts = mathSkills(m.log, Date.now(), true)
+  const tasks = mathSkills(m.log, Date.now(), false)
+  const order = MATH_TOPICS.filter(t => tasks[t.id].count || facts[t.id].count).sort((a, b) => tasks[a.id].next - tasks[b.id].next)
+
+  return (
+    <div className="stack">
+      <MathPracticeTabs active={repair ? 'errors' : 'review'} />
+      <h1>{repair ? 'Работа над ошибками (Математика)' : 'Интервальное повторение (Математика)'}</h1>
+
+      {repair ? (
+        <>
+          {!open.length && (
+            <div className="cozy-card">
+              <p style={{ margin: 0 }}>Открытых ошибок по математике сейчас нет! После самостоятельного решения новой задачи тема автоматически очищается из списка.</p>
+            </div>
+          )}
+          {open.map(e => {
+            const key = e.error || 'Арифметика'
+            const rc = findRootCause(e.id, m.log)
+            return (
+              <section key={e.id} className="cozy-card stack">
+                <div className="row">
+                  <h2 style={{ margin: 0 }}>{findMathTopic(e.id).title} · {key}</h2>
+                  <span className="pill-soft"><AlertCircle size={14} /> Повторений: {m.log.filter(x => x.id === e.id && x.error === key).length}</span>
+                </div>
+                <p style={{ margin: 0 }}>{MATH_ERROR_CATEGORIES[key]}</p>
+                {rc.suspectedTopicId !== e.id && (
+                  <small className="muted">Вероятная первопричина: <b>{rc.suspectedTitle}</b> — {rc.reason}</small>
+                )}
+                <div className="flex">
+                  <a className="btn" href={'#lesson/' + e.id}>К теории</a>
+                  {rc.suspectedTopicId !== e.id && (
+                    <button onClick={() => issueMath(rc.suspectedTopicId, 1, 'repair')}>Укрепить первопричину</button>
+                  )}
+                  <button className="primary" onClick={() => issueMath(e.id, (e.difficulty as 1 | 2 | 3) || 1, 'repair')}>Проверить снова</button>
+                </div>
+              </section>
+            )
+          })}
+        </>
+      ) : (
+        <>
+          <p className="muted" style={{ margin: 0 }}>
+            Декларативные знания (формулы, теоремы) повторяются через карточки, процедурные и геометрические — через самостоятельное решение и перенос.
+          </p>
+          {!order.length && <div className="cozy-card"><a href="#practice">Реши первую задачу по математике, чтобы сформировать очередь повторения →</a></div>}
+          {order.map(t => (
+            <div className="cozy-card row" key={t.id}>
+              <div>
+                <b>{t.title}</b>
+                <sub>
+                  Карточка (теория/формула): {facts[t.id].due || !facts[t.id].count ? 'сегодня' : calendar(facts[t.id].next)} ·
+                  Практика (перенос): {tasks[t.id].due || !tasks[t.id].count ? 'сегодня' : calendar(tasks[t.id].next)}
+                </sub>
+              </div>
+              <div className="flex">
+                <button onClick={() => issueMath(t.id, 1, 'fact')}>Карточка</button>
+                <button className="primary" onClick={() => issueMath(t.id, tasks[t.id].p > 0.55 ? 2 : 1, 'practice', { holdout: tasks[t.id].independent >= 2 })}>Новая задача</button>
+              </div>
+            </div>
+          ))}
+        </>
+      )}
+    </div>
+  )
+}
+
+// ── Unified Math Labs Hub (Visual + Geometry + Functions + Proofs + Fluency)
+
+export function MathLabHub({ initialTab = 'visual' }: { initialTab?: string }) {
+  const validTab = (['visual', 'geometry', 'functions', 'proofs', 'fluency'].includes(initialTab) ? initialTab : 'visual') as 'visual' | 'geometry' | 'functions' | 'proofs' | 'fluency'
+  const [tab, setTab] = useState(validTab)
+
+  return (
+    <div className="stack">
+      <div className="row page-head">
+        <div>
+          <h1>Математические лаборатории ORBIT</h1>
+          <p className="muted" style={{ margin: '4px 0 0' }}>
+            Наглядные модели, динамическая геометрия (16 теорем), интерактивные графики, доказательства и тренажёр счёта.
+          </p>
+        </div>
+      </div>
+
+      <div className="subtabs" role="tablist" aria-label="Лаборатории математики">
+        {([
+          ['visual', 'Визуальная математика', Sparkles],
+          ['geometry', 'Геометрия (16 теорем)', Shapes],
+          ['functions', 'Графики функций', LineChart],
+          ['proofs', 'Доказательства', ShieldCheck],
+          ['fluency', 'Счёт без калькулятора', Zap]
+        ] as const).map(([k, lbl, Icon]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'is-active' : ''} onClick={() => setTab(k)}>
+            <Icon size={16} /> {lbl}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'visual' && <VisualMathLab />}
+      {tab === 'geometry' && <GeometryLab />}
+      {tab === 'functions' && <FunctionLab />}
+      {tab === 'proofs' && <ProofTrainer />}
+      {tab === 'fluency' && <FluencyTrainer />}
+    </div>
+  )
+}
+
+// ── Math Diagnostic Setup ───────────────────────────────────────────────────
+
+export function MathSetup() {
+  const m = getMath()
+  const game = getGame()
+  const [p, setP] = useState(m.profile)
+
+  return (
+    <section className="narrow stack">
+      <div className="summary-hero cozy-card">
+        <Ori body={game.pet.body} hat={game.pet.hat} neck={game.pet.neck} prop={game.pet.prop} mood="wave" size={86} />
+        <div>
+          <h1 style={{ margin: '0 0 6px' }}>Настройка маршрута · Математика ОГЭ-2027</h1>
+          <p style={{ margin: 0 }}>Короткая адаптивная диагностика (6 вопросов) проверит и программу 9 класса, и скрытые пробелы в базовой арифметике.</p>
+        </div>
+      </div>
+      <form
+        className="stack cozy-card"
+        onSubmit={e => {
+          e.preventDefault()
+          saveMath({ profile: p, setup: true })
+          startMath(true, 10)
+        }}
+      >
+        <div className="two-col">
+          <label>Цель на ОГЭ по математике
+            <select value={p.goal} onChange={e => setP({ ...p, goal: +e.target.value })}>
+              <option value={3}>Оценка «3» (8–14 б., геометрия ≥ 2)</option>
+              <option value={4}>Оценка «4» (15–21 б., геометрия ≥ 2)</option>
+              <option value={5}>Оценка «5» (22–31 б., геометрия ≥ 2)</option>
+            </select>
+          </label>
+          <label>Текущий уровень
+            <select value={p.level} onChange={e => setP({ ...p, level: +e.target.value })}>
+              <option value={1}>Есть пробелы за прошлые классы</option>
+              <option value={2}>Знаю базу, нужна система</option>
+              <option value={3}>Уверенно решаю, целюсь во 2-ю часть</option>
+            </select>
+          </label>
+        </div>
+        <label>Дата экзамена ОГЭ по математике<input type="date" value={p.date} onChange={e => setP({ ...p, date: e.target.value })} /></label>
+        <div className="two-col">
+          <label>Минут в день<input type="number" min={5} max={300} required value={p.available} onChange={e => setP({ ...p, available: +e.target.value })} /></label>
+          <label>Длина одного занятия<input type="number" min={5} max={120} required value={p.duration} onChange={e => setP({ ...p, duration: +e.target.value })} /></label>
+        </div>
+        <div className="flex">
+          <button className="primary">Начать адаптивную диагностику</button>
+          <button type="button" onClick={() => { saveMath({ profile: p, setup: true }); goHash('today') }}>Перейти без теста</button>
+        </div>
+      </form>
+    </section>
+  )
+}
+
+// ── Math Content Completeness & Codifier Audit Report (#admin) ──────────────
+
+export function MathAdminAudit() {
+  const graph = validateMathGraph()
+  const [previewTopic, setPreviewTopic] = useState('quadratic-eq')
+  const [previewSeed, setPreviewSeed] = useState(42)
+  const sample = generateMathTask(previewTopic, previewSeed, 2, false)
+  const holdoutSample = generateMathTask(previewTopic, previewSeed, 2, true)
+
+  const codifierRows = [...new Set(mathExamSpec.tasks.flatMap(t => t.codifier))].sort().map(code => {
+    const covered = MATH_TOPICS.filter(t => t.codes.includes(code))
+    const okGen = covered.every(t => validMathTask(generateMathTask(t.id, 17, 1, false)) && validMathTask(generateMathTask(t.id, 17, 2, true)))
+    return {
+      code,
+      topics: covered,
+      hasTheory: covered.length > 0,
+      hasVisual: covered.every(t => Boolean(t.visualId)),
+      hasExamples: covered.every(t => t.examples.length > 0),
+      hasGenerator: okGen,
+      hasExam: mathExamSpec.tasks.some(x => x.codifier.includes(code))
+    }
+  })
+
+  return (
+    <div className="stack">
+      <div className="row">
+        <h2 style={{ margin: 0 }}>Аудит полноты образовательного контента · Математика</h2>
+        <span className={graph.ok ? 'pill-ok' : 'pill-soft'}>
+          Граф: {MATH_TOPICS.length} навыков · {graph.ok ? 'без циклов ✓' : graph.errors.join('; ')}
+        </span>
+      </div>
+      <p className="muted" style={{ margin: 0 }}>
+        Область контента отделена от личной статистики ученицы. Ниже — автоматический отчёт покрытия кодификатора ФИПИ ОГЭ-2027.
+      </p>
+
+      <div className="cozy-card" style={{ overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+          <thead>
+            <tr>
+              <th style={{ textAlign: 'left', padding: 6, borderBottom: '1px solid var(--line)' }}>Код ФИПИ</th>
+              <th style={{ textAlign: 'left', padding: 6, borderBottom: '1px solid var(--line)' }}>Темы</th>
+              <th style={{ padding: 6, borderBottom: '1px solid var(--line)' }}>Теория</th>
+              <th style={{ padding: 6, borderBottom: '1px solid var(--line)' }}>Визуал</th>
+              <th style={{ padding: 6, borderBottom: '1px solid var(--line)' }}>Примеры</th>
+              <th style={{ padding: 6, borderBottom: '1px solid var(--line)' }}>Генератор + Holdout</th>
+              <th style={{ padding: 6, borderBottom: '1px solid var(--line)' }}>ОГЭ</th>
+            </tr>
+          </thead>
+          <tbody>
+            {codifierRows.map(r => (
+              <tr key={r.code}>
+                <td style={{ padding: 6, fontWeight: 700 }}>{r.code}</td>
+                <td style={{ padding: 6 }}>{r.topics.map(t => t.title).join('; ') || '—'}</td>
+                <td style={{ textAlign: 'center' }}>{r.hasTheory ? '✓' : '—'}</td>
+                <td style={{ textAlign: 'center' }}>{r.hasVisual ? '✓' : '—'}</td>
+                <td style={{ textAlign: 'center' }}>{r.hasExamples ? '✓' : '—'}</td>
+                <td style={{ textAlign: 'center' }}>{r.hasGenerator ? '✓' : '—'}</td>
+                <td style={{ textAlign: 'center' }}>{r.hasExam ? '✓' : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <section className="cozy-card stack">
+        <h3 style={{ margin: 0 }}>Предпросмотр параметрического генератора</h3>
+        <div className="flex">
+          <select value={previewTopic} onChange={e => setPreviewTopic(e.target.value)}>
+            {MATH_TOPICS.map(t => <option key={t.id} value={t.id}>{t.section} · {t.title}</option>)}
+          </select>
+          <button type="button" onClick={() => setPreviewSeed(s => s + 1)}>Новый seed ({previewSeed})</button>
+        </div>
+        <div className="two-col">
+          <div className="cozy-card" style={{ background: 'var(--surface)' }}>
+            <strong>Тренировочный вариант:</strong>
+            <p style={{ margin: '6px 0' }}>{sample.text}</p>
+            <small>Ответ: <b>{sample.answer}</b> · Подсказок: {sample.hints.length}</small>
+          </div>
+          <div className="cozy-card" style={{ background: 'var(--surface)' }}>
+            <strong>Контрольное семейство (Holdout):</strong>
+            <p style={{ margin: '6px 0' }}>{holdoutSample.text}</p>
+            <small>Ответ: <b>{holdoutSample.answer}</b> · Подсказок: {holdoutSample.hints.length}</small>
+          </div>
+        </div>
+      </section>
+    </div>
+  )
+}

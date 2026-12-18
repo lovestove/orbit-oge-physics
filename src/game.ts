@@ -307,6 +307,10 @@ export function syncDerived(prev: GameState, topics: Topic[], state: State, now 
   const soloLogs = state.log.filter(e => e.kind !== 'fact' && e.ok && !e.hints)
   const masteredIds = new Set(topics.filter(t => skillMap[t.id]?.mastered).map(t => t.id))
   const studiedIds = new Set(state.log.filter(e => e.ok).map(e => e.id))
+  const mathLog = state.subjects?.mathematics?.log || []
+  const mathSoloLogs = mathLog.filter(e => e.kind !== 'fact' && e.ok && !e.hints)
+  const mathProofsOk = (state.subjects?.mathematics?.proofs || []).some(p => p.ok)
+  for (const e of mathLog) if (e.ok) studiedIds.add(`math:${e.id}`)
   const transferTopics = topics.filter(t => skillMap[t.id]?.transfer > 0).length
   const missionDone = Object.entries(prev.missions).filter(([, m]) => m.completedAt > 0).map(([k]) => k)
 
@@ -370,8 +374,12 @@ export function syncDerived(prev: GameState, topics: Topic[], state: State, now 
   grant('collector_five', Object.keys(prev.collection).length + newCollection.length >= 5)
   grant('mission_trio', missionDone.length >= 3)
   grant('world_decorator', prev.world.placed.length >= 6 || Object.values(prev.world.upgraded).some(v => v >= 2))
-  grant('first_exam', state.exams.length >= 1)
+  grant('first_exam', state.exams.length >= 1 || (state.subjects?.mathematics?.exams?.length || 0) >= 1)
   grant('ori_friend', prev.pet.pets >= 1)
+  grant('math_pioneer', mathSoloLogs.length >= 1)
+  grant('geometry_guardian', mathSoloLogs.filter(e => ['pythagoras', 'angles-lines', 'triangles-basic', 'circles-angles', 'trapezoid', 'areas-basic', 'quadrilaterals', 'similarity'].includes(e.id)).length >= 2)
+  grant('proof_architect', mathProofsOk)
+  grant('dual_scientist', soloLogs.length >= 1 && mathSoloLogs.length >= 1)
 
   if (!newBadges.length && !newCollection.length && !newItems.length && newTerritories.length === prev.world.territories.length) {
     return { game, newBadges }
