@@ -1,7 +1,7 @@
-import { getMath, saveMath, save } from '../../../store'
-import { generateMathTask } from '../generators'
-import { rankMath } from '../model'
-import type { MathEntry, MathSession } from '../types'
+import { getMath, saveMath, save } from '../../store'
+import { generateMathTask } from './generators'
+import { rankMath } from './model'
+import type { MathEntry, MathSession } from './types'
 
 export const goHash = (path: string) => {
   location.hash = path

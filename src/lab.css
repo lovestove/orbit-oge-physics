@@ -546,3 +546,8 @@
   .lab-catalog-grid { grid-template-columns: 1fr; }
   .lab-touch-cue { display: none; }
 }
+
+/* Иконки в панели над схемой не должны растягиваться на всю ширину (иначе текст сжимается в столбик) */
+.lab-view .lab-stage-bar svg { width: 14px; height: 14px; max-height: none; display: inline-block; flex: none; }
+.lab-touch-cue { flex: 1 1 200px; min-width: 0; }
+.lab-view .lab-meters svg, .lab-view .lab-equation svg { width: auto; }

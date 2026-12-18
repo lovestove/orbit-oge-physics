@@ -1,13 +1,18 @@
 import { Sync } from './Sync'
 import { useState } from 'react'
-import { Award, ChartNoAxesColumn, History, Settings2, Sparkles, Volume2, VolumeX } from 'lucide-react'
-import { get, save, useData, backup, restore, getGame, updateGame } from './store'
+import { Award, ChartNoAxesColumn, History, Settings2, Sparkles, Volume2, VolumeX, Link2, AlertTriangle } from 'lucide-react'
+import { get, save, useData, backup, restore, getGame, updateGame, getActiveSubject, getMath, saveMath } from './store'
 import { start, go, download } from './actions'
 import { topics, spec, inspect, course, contentKey, base, question, find } from './content'
 import { calendar, day, skills, forecast, daysLeft, type State } from './model'
 import { getWeeklyRhythm, levelFromXp, type InterfaceMode } from './game'
 import { Ori } from './Ori'
 import { ACHIEVEMENTS } from './gameData'
+import { MATH_TOPICS, findMathTopic } from './subjects/mathematics/curriculum'
+import { mathSkills, forecastMath, summarizeNof1 } from './subjects/mathematics/model'
+import { detectCrossSubjectGaps } from './core/crossSubject'
+import { startCrossSubjectRepair } from './subjects/mathematics/mathActions'
+import { MathAdminAudit } from './subjects/mathematics/components/MathPages'
 
 function ProfileTabs({ active }: { active: 'profile' | 'stats' | 'history' | 'settings' }) {
   return (
@@ -24,6 +29,7 @@ function ProfileForm({ initial = false }: { initial?: boolean }) {
   const [p, set] = useState(get().profile)
   return (
     <form className="stack cozy-card" onSubmit={e => { e.preventDefault(); save({ profile: p, setup: true }); if (initial) start(true, 10); else go('today') }}>
+      {!initial && <h2 style={{ margin: 0 }}>Цели ОГЭ · Физика</h2>}
       <div className="two-col">
         <label>Цель на ОГЭ<select value={p.goal} onChange={e => set({ ...p, goal: +e.target.value })}>{[3, 4, 5].map(n => <option key={n}>{n}</option>)}</select></label>
         <label>Мой уровень<select value={p.level} onChange={e => set({ ...p, level: +e.target.value })}><option value={1}>Начинаю с основ</option><option value={2}>Знаю часть тем</option><option value={3}>Уверенно решаю</option></select></label>
@@ -36,6 +42,29 @@ function ProfileForm({ initial = false }: { initial?: boolean }) {
       <div className="flex">
         <button className="primary">{initial ? 'Начать тест' : 'Сохранить'}</button>
         {initial && <button onClick={e => { if (e.currentTarget.form?.reportValidity()) { save({ profile: p, setup: true }); go('today') } }} type="button">Без диагностики</button>}
+      </div>
+    </form>
+  )
+}
+
+function MathProfileForm() {
+  const [p, set] = useState(getMath().profile)
+  const [saved, setSaved] = useState(false)
+  return (
+    <form className="stack cozy-card" onSubmit={e => { e.preventDefault(); saveMath({ profile: p, setup: true }); setSaved(true); setTimeout(() => setSaved(false), 2000) }}>
+      <h2 style={{ margin: 0 }}>Цели ОГЭ · Математика</h2>
+      <div className="two-col">
+        <label>Цель по математике<select value={p.goal} onChange={e => set({ ...p, goal: +e.target.value })}>{[3, 4, 5].map(n => <option key={n}>{n}</option>)}</select></label>
+        <label>Уровень по математике<select value={p.level} onChange={e => set({ ...p, level: +e.target.value })}><option value={1}>Укрепляю базу 5–8 кл.</option><option value={2}>Знаю базу, нужна система</option><option value={3}>Решаю 2-ю часть</option></select></label>
+      </div>
+      <label>Дата экзамена по математике<input type="date" value={p.date} onChange={e => set({ ...p, date: e.target.value })} /></label>
+      <div className="two-col">
+        <label>Минут в день (математика)<input type="number" min="5" max="300" required value={p.available || ''} onChange={e => set({ ...p, available: +e.target.value })} /></label>
+        <label>Длина занятия (мин)<input type="number" min="5" max="180" required value={p.duration || ''} onChange={e => set({ ...p, duration: +e.target.value })} /></label>
+      </div>
+      <div className="flex">
+        <button className="primary">Сохранить настройки математики</button>
+        {saved && <span className="pill-ok">Сохранено</span>}
       </div>
     </form>
   )
@@ -58,9 +87,13 @@ export function Setup() {
 }
 
 function csv(s: State) {
-  const keys = ['at', 'id', 'kind', 'task', 'template', 'n', 'ok', 'difficulty', 'confidence', 'hints', 'error', 'seconds', 'method'] as const
+  const keys = ['subject', 'at', 'id', 'kind', 'task', 'template', 'n', 'ok', 'difficulty', 'confidence', 'hints', 'error', 'seconds', 'method'] as const
   const encode = (v: unknown) => '"' + String(v ?? '').replace(/^[=+@-]/, "'$&").replaceAll('"', '""') + '"'
-  download('orbit.csv', '\uFEFF' + [keys.join(';'), ...s.log.map(e => keys.map(k => encode(e[k])).join(';'))].join('\r\n'))
+  const rows = [
+    ...s.log.map(e => ({ subject: 'physics', ...e })),
+    ...(s.subjects?.mathematics?.log || []).map(e => ({ subject: 'mathematics', ...e }))
+  ]
+  download('orbit.csv', '\uFEFF' + [keys.join(';'), ...rows.map(e => keys.map(k => encode(e[k as keyof typeof e])).join(';'))].join('\r\n'))
 }
 
 function Backups() {
@@ -68,7 +101,7 @@ function Backups() {
   return (
     <section className="cozy-card stack">
       <h2 style={{ margin: 0 }}>Личные данные</h2>
-      <p style={{ margin: 0 }}>Прогресс хранится только в этом браузере. Для переноса на другое устройство скачай копию и открой её там.</p>
+      <p style={{ margin: 0 }}>Прогресс по физике, математике и твоему миру хранится локально на устройстве. Скачай копию для переноса или бэкапа.</p>
       <div className="flex">
         <button onClick={() => download('orbit-' + calendar(Date.now()) + '.json', backup())}>Скачать JSON</button>
         <button onClick={() => csv(state)}>Выгрузить CSV</button>
@@ -82,10 +115,13 @@ function Backups() {
 export function ProfileOverview() {
   const state = useData()
   const game = getGame()
+  const math = getMath()
   const lvl = levelFromXp(game.xp)
   const rhythm = getWeeklyRhythm(game, state)
-  const skillMap = skills(topics, state.log)
-  const mastered = topics.filter(t => skillMap[t.id]?.mastered).length
+  const phMap = skills(topics, state.log)
+  const phMastered = topics.filter(t => phMap[t.id]?.mastered).length
+  const mMap = mathSkills(math.log)
+  const mMastered = MATH_TOPICS.filter(t => mMap[t.id]?.mastered).length
 
   return (
     <div className="stack narrow">
@@ -99,25 +135,25 @@ export function ProfileOverview() {
             <div className="mini-bar" style={{ flex: 1 }}><i style={{ width: `${lvl.percent}%` }} /></div>
             <small>{lvl.current} / {lvl.need} XP</small>
           </div>
-          <small>Игровой уровень показывает усердие и любопытство. Готовность к ОГЭ считается отдельно в «Аналитике».</small>
+          <small>Общий уровень объединяет усердие по физике и математике. Готовность к каждому ОГЭ считается отдельно в «Аналитике».</small>
         </div>
       </section>
 
       <div className="two-col">
         <a href="#exam" className="cozy-card" style={{ display: 'grid', gap: 4, color: 'inherit' }}>
-          <strong>Экзамены ОГЭ</strong>
-          <small>15 вариантов и банк заданий № 1–22 →</small>
+          <strong>Экзамены ОГЭ (Физика и Математика)</strong>
+          <small>Пробники и банк заданий по каждому предмету →</small>
         </a>
         <a href="#world" className="cozy-card" style={{ display: 'grid', gap: 4, color: 'inherit' }}>
           <strong>Мой мир и коллекция</strong>
-          <small>Планета, {game.pet.name}, карточки и достижения →</small>
+          <small>Планета, {game.pet.name}, награды и межпредметные проекты →</small>
         </a>
       </div>
 
       <div className="stat-tiles">
-        <div className="cozy-card"><strong>{mastered} / {topics.length}</strong><small>Освоено тем</small></div>
-        <div className="cozy-card"><strong style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>{game.stardust} <Sparkles size={18} /></strong><small>Звёздной пыли</small></div>
-        <div className="cozy-card"><strong>{Object.keys(game.badges).length} / {ACHIEVEMENTS.length}</strong><small>Достижений</small></div>
+        <div className="cozy-card"><strong>{phMastered} / {topics.length}</strong><small>Физика · тем освоено</small></div>
+        <div className="cozy-card"><strong>{mMastered} / {MATH_TOPICS.length}</strong><small>Математика · тем освоено</small></div>
+        <div className="cozy-card"><strong style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>{game.stardust} <Sparkles size={18} /></strong><small>Звёздной пыли ({Object.keys(game.badges).length}/{ACHIEVEMENTS.length} значков)</small></div>
       </div>
 
       <section className="cozy-card stack">
@@ -161,20 +197,41 @@ export function ProfileOverview() {
 
 export function HistoryPage() {
   const state = useData()
-  const items = [...state.log].reverse().slice(0, 80)
+  const math = getMath()
+  const [filter, setFilter] = useState<'all' | 'physics' | 'mathematics'>('all')
+
+  const merged = [
+    ...state.log.map(e => ({ subject: 'physics' as const, at: e.at, id: e.id, title: find(e.id).title, ok: e.ok, hints: e.hints, seconds: e.seconds, seed: e.seed })),
+    ...math.log.map(e => ({ subject: 'mathematics' as const, at: e.at, id: e.id, title: findMathTopic(e.id).title, ok: e.ok, hints: e.hints, seconds: e.seconds, seed: e.seed }))
+  ]
+    .filter(x => filter === 'all' || x.subject === filter)
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 100)
+
   return (
     <div className="stack narrow">
       <ProfileTabs active="history" />
-      <h1>История занятий</h1>
-      {!items.length ? (
-        <div className="cozy-card"><p style={{ margin: 0 }}>Пока здесь пусто — как только решишь первую задачку, появится твой дневник открытий.</p></div>
+      <div className="row">
+        <h1 style={{ margin: 0 }}>История занятий</h1>
+        <div className="flex">
+          {([['all', 'Все'], ['physics', 'Физика'], ['mathematics', 'Математика']] as const).map(([k, lbl]) => (
+            <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{lbl}</button>
+          ))}
+        </div>
+      </div>
+      {!merged.length ? (
+        <div className="cozy-card"><p style={{ margin: 0 }}>Пока здесь пусто — как только решишь первую задачку по физике или математике, появится твой дневник открытий.</p></div>
       ) : (
         <div className="cozy-card list">
-          {items.map(e => (
-            <a key={`${e.at}-${e.seed}`} href={`#lesson/${e.id}`}>
+          {merged.map(e => (
+            <a
+              key={`${e.subject}-${e.at}-${e.seed}`}
+              href={`#lesson/${e.id}`}
+              onClick={() => save({ activeSubject: e.subject })}
+            >
               <div>
-                <b>{find(e.id).title}</b>
-                <sub>{calendar(e.at)} · {e.ok ? (e.hints ? 'С подсказкой' : 'Самостоятельно') : 'Разбор'} · {Math.round(e.seconds)} с</sub>
+                <b>{e.title}</b>
+                <sub>{e.subject === 'physics' ? 'Физика' : 'Математика'} · {calendar(e.at)} · {e.ok ? (e.hints ? 'С подсказкой' : 'Самостоятельно') : 'Разбор'} · {Math.round(e.seconds)} с</sub>
               </div>
               <span className={e.ok ? 'pill-ok' : 'pill-soft'}>{e.ok ? 'Верно' : 'Опыт'}</span>
             </a>
@@ -193,6 +250,7 @@ export function Settings() {
       <ProfileTabs active="settings" />
       <h1>Настройки</h1>
       <ProfileForm />
+      <MathProfileForm />
       <section className="cozy-card stack">
         <h2 style={{ margin: 0 }}>Вид приложения и звук</h2>
         <label className="check-row"><input type="checkbox" checked={theme === 'light'} onChange={() => save({ theme: theme === 'dark' ? 'light' : 'dark' })} />Светлая тема (уютный день)</label>
@@ -208,12 +266,13 @@ export function Settings() {
       </section>
       <Backups />
       <Sync />
-      <a href="#admin" className="back-link">Редактор учебных материалов →</a>
+      <a href="#admin" className="back-link">Редактор учебных материалов и аудит контента →</a>
     </div>
   )
 }
 
 export function Editor() {
+  const [adminTab, setAdminTab] = useState<'physics' | 'math'>(getActiveSubject() === 'mathematics' ? 'math' : 'physics')
   const [raw, set] = useState(JSON.stringify(course, null, 2)), [msg, status] = useState('')
   function check(apply: boolean) {
     try {
@@ -227,70 +286,270 @@ export function Editor() {
   }
   return (
     <div className="stack">
-      <h1>Редактор курса</h1>
-      <p>Здесь только учебные материалы. Изменения действуют в этом браузере. Формат описан в CONTENT_GUIDE.md.</p>
-      <div className="flex">
-        <button onClick={() => set(JSON.stringify(base, null, 2))}>Загрузить основу</button>
-        <button onClick={() => { try { const c = JSON.parse(raw); c.bank.unshift({ ...question('ohm', 1, 1), id: 'custom-' + Date.now() }); set(JSON.stringify({ bank: c.bank, ...c }, null, 2)) } catch { status('Сначала проверь JSON') } }}>Добавить задание по образцу</button>
-        <button onClick={() => download('course.json', raw)}>Скачать курс</button>
+      <div className="row">
+        <h1 style={{ margin: 0 }}>Управление контентом (CMS)</h1>
+        <div className="flex">
+          <button type="button" aria-pressed={adminTab === 'physics'} onClick={() => setAdminTab('physics')}>Физика (JSON)</button>
+          <button type="button" aria-pressed={adminTab === 'math'} onClick={() => setAdminTab('math')}>Математика (Аудит кодификатора)</button>
+        </div>
       </div>
-      <label>Импорт курса или массива заданий<input type="file" accept=".json" onChange={async e => { try { const v = JSON.parse(await e.target.files![0].text()); const c = JSON.parse(raw); set(JSON.stringify(Array.isArray(v) ? { ...c, bank: [...c.bank, ...v] } : v, null, 2)) } catch { status('Проверь формат файла') } }} /></label>
-      <textarea rows={18} aria-label="JSON курса" spellCheck={false} value={raw} onChange={e => set(e.target.value)} />
-      <div className="flex"><button onClick={() => check(false)}>Проверить</button><button className="primary" onClick={() => check(true)}>Применить</button></div>
-      <p role="status">{msg}</p>
+
+      {adminTab === 'math' ? (
+        <MathAdminAudit />
+      ) : (
+        <div className="stack">
+          <p>Здесь только учебные материалы физики. Изменения действуют в этом браузере. Формат описан в CONTENT_GUIDE.md.</p>
+          <div className="flex">
+            <button onClick={() => set(JSON.stringify(base, null, 2))}>Загрузить основу</button>
+            <button onClick={() => { try { const c = JSON.parse(raw); c.bank.unshift({ ...question('ohm', 1, 1), id: 'custom-' + Date.now() }); set(JSON.stringify({ bank: c.bank, ...c }, null, 2)) } catch { status('Сначала проверь JSON') } }}>Добавить задание по образцу</button>
+            <button onClick={() => download('course.json', raw)}>Скачать курс</button>
+          </div>
+          <label>Импорт курса или массива заданий<input type="file" accept=".json" onChange={async e => { try { const v = JSON.parse(await e.target.files![0].text()); const c = JSON.parse(raw); set(JSON.stringify(Array.isArray(v) ? { ...c, bank: [...c.bank, ...v] } : v, null, 2)) } catch { status('Проверь формат файла') } }} /></label>
+          <textarea rows={18} aria-label="JSON курса" spellCheck={false} value={raw} onChange={e => set(e.target.value)} />
+          <div className="flex"><button onClick={() => check(false)}>Проверить</button><button className="primary" onClick={() => check(true)}>Применить</button></div>
+          <p role="status">{msg}</p>
+        </div>
+      )}
     </div>
   )
 }
 
 export function Stats() {
   const state = useData(), { exams, log, activity } = state
-  const work = log.filter(e => e.kind !== 'fact'), now = Date.now(), model = skills(topics, log), future = forecast(topics, state, spec), [selected, pick] = useState(calendar(now))
-  const attempts = work.filter(e => calendar(e.at) === selected)
+  const math = getMath()
+  const [scope, setScope] = useState<'overview' | 'physics' | 'mathematics'>(getActiveSubject())
+  const now = Date.now()
+  const [selected, pick] = useState(calendar(now))
   const [duration, change] = useState(state.profile.duration)
+
+  // Physics metrics
+  const work = log.filter(e => e.kind !== 'fact')
+  const model = skills(topics, log)
+  const future = forecast(topics, state, spec)
+  const attempts = work.filter(e => calendar(e.at) === selected)
   const days = daysLeft(state.profile, now)
+
+  // Math metrics
+  const mWork = math.log.filter(e => e.kind !== 'fact')
+  const mModel = mathSkills(math.log, now)
+  const mFuture = forecastMath(math, now)
+  const nof1 = summarizeNof1(math.experiments)
+  const crossGaps = detectCrossSubjectGaps(log, math.log, mModel)
+
+  // Time split (real tracked activity seconds)
+  const totalSec = Object.values(activity).reduce((a, b) => a + b, 0)
+  const mathSec = Object.values(math.activity).reduce((a, b) => a + b, 0)
+  const physSec = Math.max(0, totalSec - mathSec)
+  const mathPct = totalSec ? Math.round((mathSec / totalSec) * 100) : 50
+
   const pct = (n: number, d: number) => d ? Math.round(n * 100 / d) + '%' : '—'
-  const group = (key: (e: typeof work[number]) => string, items = work) => [...new Set(items.map(key))].map(k => {
-    const set = items.filter(e => key(e) === k), n = set.filter(e => e.ok && !e.hints).length
-    return <div key={k} className="row"><span>{k}</span><span>{n} из {set.length} · {pct(n, set.length)}</span></div>
-  })
+  const group = <T extends { ok: boolean; hints: number }>(key: (e: T) => string, items: T[]) =>
+    [...new Set(items.map(key))].map(k => {
+      const set = items.filter(e => key(e) === k), n = set.filter(e => e.ok && !e.hints).length
+      return <div key={k} className="row"><span>{k}</span><span>{n} из {set.length} · {pct(n, set.length)}</span></div>
+    })
+
   return (
     <div className="stack narrow">
       <ProfileTabs active="stats" />
-      <h1>Аналитика</h1>
-      <section className="cozy-card stack">
-        <h2 style={{ margin: 0 }}>Твоя активность</h2>
-        <p style={{ margin: 0 }}>{work.length} попыток · {Math.floor(Object.values(activity).reduce((a, b) => a + b, 0) / 60)} мин активного времени · {work.filter(e => e.hints).length} с помощью</p>
-        <div className="heatmap">{Array.from({ length: 28 }, (_, i) => {
-          const date = calendar(now - (27 - i) * day)
-          return <button key={i} title={date} aria-pressed={date === selected} style={{ background: activity[date] ? 'color-mix(in srgb, var(--accent) ' + Math.min(72, 16 + activity[date] / 24) + '%, var(--surface))' : undefined }} onClick={() => pick(date)}>{date.slice(-2)}</button>
-        })}</div>
-        <p style={{ margin: 0 }}>{selected} · {Math.round(activity[selected] || 0)} с · Самостоятельно {attempts.filter(e => e.ok && !e.hints).length} из {attempts.length}</p>
-      </section>
-      <section className="cozy-card stack">
-        <h2 style={{ margin: 0 }}>Готовность к ОГЭ</h2>
-        {future ? <><h2 className="accent" style={{ margin: 0 }}>{future.range.join('–')} из 39</h2><p style={{ margin: 0 }}>Экспериментальный диапазон симуляции, не официальная оценка. Резерв баллов у № {future.risks.map(v => v.task.n).join(', ')}.</p></> : <p style={{ margin: 0 }}>Для первого прогноза нужны пробник и попытки минимум по десяти темам.</p>}
-        {exams.map(e => <div key={e.at}>{calendar(e.at)} · {e.total} из 39 {e.forecast && ' · до сдачи ожидалось ' + e.forecast.join('–')}<progress style={{ width: '100%' }} max={39} value={e.total} /></div>)}
-        <a href="#exam">К пробным работам →</a>
-        <label>Если заниматься {duration} минут в день<input type="range" min="5" max="90" step="5" value={duration} onChange={e => change(+e.target.value)} /></label>
-        <small>{days !== null ? 'До выбранной даты останется ' + Math.round(days * duration / 60) + ' ч занятий.' : 'За неделю получится ' + duration * 7 + ' мин занятий.'} Пересчёт времени в баллы пока ненадёжен.</small>
-      </section>
-      {work.length > 0 && (
+      <div className="row">
+        <h1 style={{ margin: 0 }}>Аналитика</h1>
+        <div className="flex" role="tablist" aria-label="Режим аналитики">
+          <button type="button" role="tab" aria-selected={scope === 'overview'} aria-pressed={scope === 'overview'} onClick={() => setScope('overview')}>Общая</button>
+          <button type="button" role="tab" aria-selected={scope === 'physics'} aria-pressed={scope === 'physics'} onClick={() => setScope('physics')}>Физика</button>
+          <button type="button" role="tab" aria-selected={scope === 'mathematics'} aria-pressed={scope === 'mathematics'} onClick={() => setScope('mathematics')}>Математика</button>
+        </div>
+      </div>
+
+      {/* ── MODE 1: UNIFIED OVERVIEW (NO mixing of raw primary exam scores!) ── */}
+      {scope === 'overview' && (
+        <>
+          <div className="stat-tiles">
+            <div className="cozy-card"><strong>{Math.floor(totalSec / 60)} мин</strong><small>Всего активного времени</small></div>
+            <div className="cozy-card"><strong>{work.length + mWork.length}</strong><small>Решено задач (оба предмета)</small></div>
+            <div className="cozy-card"><strong>{crossGaps.length}</strong><small>Межпредметных пробелов</small></div>
+          </div>
+
+          <section className="cozy-card stack">
+            <h2 style={{ margin: 0 }}>Распределение времени между предметами</h2>
+            <div className="row" style={{ fontSize: 13.5 }}>
+              <span>Физика: <b>{Math.floor(physSec / 60)} мин</b> ({100 - mathPct}%)</span>
+              <span>Математика: <b>{Math.floor(mathSec / 60)} мин</b> ({mathPct}%)</span>
+            </div>
+            <div className="mini-bar" style={{ height: 10 }}>
+              <i style={{ width: `${100 - mathPct}%`, background: '#4F46E5' }} />
+            </div>
+            <small className="muted">Первичные баллы ОГЭ по физике (из 39) и математике (из 31) намеренно не суммируются — каждый экзамен оценивается отдельно.</small>
+          </section>
+
+          <section className="cozy-card stack">
+            <h2 style={{ margin: 0 }}>Общий календарь активности (28 дней)</h2>
+            <div className="heatmap">{Array.from({ length: 28 }, (_, i) => {
+              const date = calendar(now - (27 - i) * day)
+              return <button key={i} title={date} aria-pressed={date === selected} style={{ background: activity[date] ? 'color-mix(in srgb, var(--accent) ' + Math.min(72, 16 + activity[date] / 24) + '%, var(--surface))' : undefined }} onClick={() => pick(date)}>{date.slice(-2)}</button>
+            })}</div>
+            <p style={{ margin: 0 }}>{selected} · {Math.round(activity[selected] || 0)} с · Физика: {work.filter(e => calendar(e.at) === selected).length} · Математика: {mWork.filter(e => calendar(e.at) === selected).length}</p>
+          </section>
+
+          <div className="two-col">
+            <section className="cozy-card stack" style={{ gap: 6 }}>
+              <h3 style={{ margin: 0 }}>Физика ОГЭ-2027</h3>
+              <small>Освоено тем: <b>{topics.filter(t => model[t.id]?.mastered).length} / {topics.length}</b></small>
+              <small>Пробников: <b>{exams.length}</b> · Цель: «{state.profile.goal}»</small>
+              <small>Прогноз: <b>{future ? `${future.range.join('–')} из 39` : 'нужно больше данных'}</b></small>
+            </section>
+            <section className="cozy-card stack" style={{ gap: 6 }}>
+              <h3 style={{ margin: 0 }}>Математика ОГЭ-2027</h3>
+              <small>Освоено тем: <b>{MATH_TOPICS.filter(t => mModel[t.id]?.mastered).length} / {MATH_TOPICS.length}</b></small>
+              <small>Пробников: <b>{math.exams.length}</b> · Цель: «{math.profile.goal}»</small>
+              <small>Прогноз: <b>{mFuture ? `${mFuture.range.join('–')} из 31 (геом. ≥2: ${mFuture.geoPassProbability}%)` : 'нужно больше данных'}</b></small>
+            </section>
+          </div>
+
+          {crossGaps.length > 0 && (
+            <section className="cozy-card stack">
+              <h2 style={{ margin: 0 }}><Link2 size={18} /> Межпредметные пробелы (Физика ↔ Математика)</h2>
+              {crossGaps.map(g => (
+                <div key={g.link.id} className="row" style={{ paddingTop: 8, borderTop: '1px solid var(--line)' }}>
+                  <div>
+                    <strong>{g.link.mathLabel} → {g.link.physicsLabel}</strong>
+                    <sub>{g.message}</sub>
+                  </div>
+                  <button type="button" className="primary" onClick={() => startCrossSubjectRepair(g.link.mathTopicId, g.physicsTopicId)}>
+                    Тренировать 5 мин
+                  </button>
+                </div>
+              ))}
+            </section>
+          )}
+        </>
+      )}
+
+      {/* ── MODE 2: PHYSICS ANALYTICS (100% preserved) ── */}
+      {scope === 'physics' && (
         <>
           <section className="cozy-card stack">
-            <h2 style={{ margin: 0 }}>Самостоятельные решения</h2>
-            <details open><summary>По уверенности</summary>{group(e => ['', 'Низкая', 'Средняя', 'Высокая'][e.confidence])}</details>
-            <details><summary>По сложности</summary>{group(e => 'Уровень ' + e.difficulty)}</details>
-            <details><summary>После объяснения</summary>{group(e => e.method || 'Без урока')}<p className="muted">Темы и сложность различаются. По этим данным нельзя судить о причине результата.</p></details>
-            <details><summary>По номеру ОГЭ</summary>{group(e => '№ ' + e.n)}</details>
-            <details><summary>По темам</summary>{topics.filter(t => model[t.id].count).map(t => { const s = model[t.id]; return <p key={t.id}><a href={'#lesson/' + t.id}>{t.title}</a> · {s.independent} из {s.count} · {Math.round(s.seconds)} с в среднем · {s.transfer} на новых шаблонах · {s.mastered ? 'освоено' : s.due ? 'повторить' : 'в работе'}</p> })}</details>
+            <h2 style={{ margin: 0 }}>Твоя активность · Физика</h2>
+            <p style={{ margin: 0 }}>{work.length} попыток · {Math.floor(physSec / 60)} мин активного времени · {work.filter(e => e.hints).length} с помощью</p>
+            <div className="heatmap">{Array.from({ length: 28 }, (_, i) => {
+              const date = calendar(now - (27 - i) * day)
+              return <button key={i} title={date} aria-pressed={date === selected} style={{ background: activity[date] ? 'color-mix(in srgb, var(--accent) ' + Math.min(72, 16 + activity[date] / 24) + '%, var(--surface))' : undefined }} onClick={() => pick(date)}>{date.slice(-2)}</button>
+            })}</div>
+            <p style={{ margin: 0 }}>{selected} · {Math.round(activity[selected] || 0)} с · Самостоятельно {attempts.filter(e => e.ok && !e.hints).length} из {attempts.length}</p>
           </section>
           <section className="cozy-card stack">
-            <h2 style={{ margin: 0 }}>Причины ошибок</h2>
-            {[...new Set(work.map(e => e.error).filter(Boolean))].map(key => <div className="row" key={key}>{key}<b>{work.filter(e => e.error === key).length}</b></div>)}
-            <a href="#errors">Разобрать ошибки →</a>
+            <h2 style={{ margin: 0 }}>Готовность к ОГЭ · Физика</h2>
+            {future ? <><h2 className="accent" style={{ margin: 0 }}>{future.range.join('–')} из 39</h2><p style={{ margin: 0 }}>Экспериментальный диапазон симуляции, не официальная оценка. Резерв баллов у № {future.risks.map(v => v.task.n).join(', ')}.</p></> : <p style={{ margin: 0 }}>Для первого прогноза нужны пробник и попытки минимум по десяти темам.</p>}
+            {exams.map(e => <div key={e.at}>{calendar(e.at)} · {e.total} из 39 {e.forecast && ' · до сдачи ожидалось ' + e.forecast.join('–')}<progress style={{ width: '100%' }} max={39} value={e.total} /></div>)}
+            <a href="#exam" onClick={() => save({ activeSubject: 'physics' })}>К пробным работам по физике →</a>
+            <label>Если заниматься {duration} минут в день<input type="range" min="5" max="90" step="5" value={duration} onChange={e => change(+e.target.value)} /></label>
+            <small>{days !== null ? 'До выбранной даты останется ' + Math.round(days * duration / 60) + ' ч занятий.' : 'За неделю получится ' + duration * 7 + ' мин занятий.'} Пересчёт времени в баллы пока ненадёжен.</small>
+          </section>
+          {work.length > 0 && (
+            <>
+              <section className="cozy-card stack">
+                <h2 style={{ margin: 0 }}>Самостоятельные решения</h2>
+                <details open><summary>По уверенности</summary>{group(e => ['', 'Низкая', 'Средняя', 'Высокая'][e.confidence], work)}</details>
+                <details><summary>По сложности</summary>{group(e => 'Уровень ' + e.difficulty, work)}</details>
+                <details><summary>После объяснения</summary>{group(e => e.method || 'Без урока', work)}<p className="muted">Темы и сложность различаются. По этим данным нельзя судить о причине результата.</p></details>
+                <details><summary>По номеру ОГЭ</summary>{group(e => '№ ' + e.n, work)}</details>
+                <details><summary>По темам</summary>{topics.filter(t => model[t.id].count).map(t => { const s = model[t.id]; return <p key={t.id}><a href={'#lesson/' + t.id} onClick={() => save({ activeSubject: 'physics' })}>{t.title}</a> · {s.independent} из {s.count} · {Math.round(s.seconds)} с в среднем · {s.transfer} на новых шаблонах · {s.mastered ? 'освоено' : s.due ? 'повторить' : 'в работе'}</p> })}</details>
+              </section>
+              <section className="cozy-card stack">
+                <h2 style={{ margin: 0 }}>Причины ошибок · Физика</h2>
+                {[...new Set(work.map(e => e.error).filter(Boolean))].map(key => <div className="row" key={key}>{key}<b>{work.filter(e => e.error === key).length}</b></div>)}
+                <a href="#errors" onClick={() => save({ activeSubject: 'physics' })}>Разобрать ошибки →</a>
+              </section>
+            </>
+          )}
+        </>
+      )}
+
+      {/* ── MODE 3: MATHEMATICS ANALYTICS (Monte Carlo + Geo >=2 + 8-state diagnosis + N-of-1) ── */}
+      {scope === 'mathematics' && (
+        <>
+          <section className="cozy-card stack">
+            <h2 style={{ margin: 0 }}>Активность и вычисления · Математика</h2>
+            <p style={{ margin: 0 }}>
+              {mWork.length} решений · {Math.floor(mathSec / 60)} мин активного времени · {math.proofs.filter(p => p.ok).length} верных доказательств · {math.fluency.length} серий беглости
+            </p>
+          </section>
+
+          <section className="cozy-card stack">
+            <h2 style={{ margin: 0 }}>Вероятностный прогноз ОГЭ · Математика (Монте-Карло)</h2>
+            {mFuture ? (
+              <>
+                <div className="row">
+                  <h2 className="accent" style={{ margin: 0 }}>{mFuture.range.join('–')} из 31</h2>
+                  <span className={mFuture.geoPassProbability >= 80 ? 'pill-ok' : 'pill-soft'}>
+                    Порог геометрии ≥ 2 б.: {mFuture.geoPassProbability}%
+                  </span>
+                </div>
+                {!mFuture.reliable && (
+                  <small className="muted" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    <AlertTriangle size={14} /> Предварительная оценка (мало данных: {mFuture.dataPoints} наблюдений). Пройди 1 полный пробник и 10 тем для калибровки.
+                  </small>
+                )}
+                <small>
+                  Диапазон геометрии: <b>{mFuture.geoRange.join('–')} б.</b> · Вероятность цели «{math.profile.goal}»: <b>{mFuture.targetProbability}%</b> ·
+                  Распределение отметок: «2» {mFuture.markDistribution[2]}%, «3» {mFuture.markDistribution[3]}%, «4» {mFuture.markDistribution[4]}%, «5» {mFuture.markDistribution[5]}%
+                </small>
+                <small className="muted">
+                  Главные точки роста (ожидаемые потери): {mFuture.risks.map(r => `№${r.n} (${r.isGeometry ? 'геом.' : 'алг.'})`).join(', ')}
+                </small>
+                <div className="stack" style={{ gap: 4 }}>
+                  <strong style={{ fontSize: 13.5 }}>Сценарии подготовки (модель симуляции):</strong>
+                  {mFuture.scenarios.map(sc => (
+                    <small key={sc.label}>• {sc.label} → ориентир ~<b>{sc.projectedMid}</b> из 31 ({sc.note})</small>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <p style={{ margin: 0 }}>Пока недостаточно реальных данных для прогноза: реши задачи минимум по 5 темам математики или пройди первый пробник.</p>
+            )}
+            {math.exams.map(e => (
+              <div key={e.at}>
+                {calendar(e.at)} · {e.total} из {e.maxTotal} (геом. {e.geoScore} {e.geoPassed ? '✓' : '⚠ <2'}) · «{e.mark}»
+                <progress style={{ width: '100%' }} max={e.maxTotal} value={e.total} />
+              </div>
+            ))}
+            <a href="#exam" onClick={() => save({ activeSubject: 'mathematics' })}>К пробникам по математике →</a>
+          </section>
+
+          {mWork.length > 0 && (
+            <>
+              <section className="cozy-card stack">
+                <h2 style={{ margin: 0 }}>Диагностика навыков и самооценка</h2>
+                <details open><summary>Калибровка уверенности</summary>{group(e => ['', 'Низкая', 'Средняя', 'Высокая'][e.confidence], mWork)}</details>
+                <details><summary>Контрольные семейства (перенос на незнакомые задачи)</summary>{group(e => e.holdout ? 'Контрольные (holdout)' : 'Тренировочные', mWork)}</details>
+                <details><summary>8-статусная карта навыков</summary>
+                  {MATH_TOPICS.filter(t => mModel[t.id].count > 0).map(t => {
+                    const s = mModel[t.id]
+                    return <p key={t.id}><a href={`#lesson/${t.id}`} onClick={() => save({ activeSubject: 'mathematics' })}>{t.title}</a> · <b>{s.diagnosis.label}</b> ({Math.round(s.p * 100)}%, {s.independent}/{s.count})</p>
+                  })}
+                </details>
+              </section>
+              <section className="cozy-card stack">
+                <h2 style={{ margin: 0 }}>Категории ошибок (20 типов)</h2>
+                {[...new Set(mWork.map(e => e.error).filter(Boolean))].map(key => <div className="row" key={key}>{key}<b>{mWork.filter(e => e.error === key).length}</b></div>)}
+                <a href="#errors" onClick={() => save({ activeSubject: 'mathematics' })}>Разобрать ошибки математики →</a>
+              </section>
+            </>
+          )}
+
+          <section className="cozy-card stack">
+            <h2 style={{ margin: 0 }}>Персональные N-of-1 эксперименты</h2>
+            {nof1.map(exp => (
+              <div key={exp.experimentId} className="stack" style={{ gap: 2 }}>
+                <strong>{exp.title}</strong>
+                <small>{exp.armALabel}: n={exp.nA} ({exp.rateA !== null ? exp.rateA + '%' : '—'}) · {exp.armBLabel}: n={exp.nB} ({exp.rateB !== null ? exp.rateB + '%' : '—'})</small>
+                <small className="muted">{exp.conclusion}</small>
+              </div>
+            ))}
           </section>
         </>
       )}
+
       <Backups />
     </div>
   )

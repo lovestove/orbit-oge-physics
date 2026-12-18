@@ -857,7 +857,7 @@ export function verifyStep(prevRaw: string, nextRaw: string): StepCheckResult {
     }
 
     // Case 2: Inequality -> Inequality
-    if (prevRel && prevRel.op !== '=') {
+    if (prevRel) {
       if (!nextRel || nextRel.op === '=') {
         return {
           ok: false, status: 'error', errorCategory: 'Направление неравенства',
