@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Sparkles } from 'lucide-react'
 import type { PetMood } from './game'
+import { asset } from './asset'
 
 interface OriProps {
   body?: string
@@ -44,10 +45,10 @@ export function Ori({
 
   const src =
     boop || mood === 'happy'
-      ? '/art/ori-happy.png'
+      ? asset('art/ori-happy.png')
       : mood === 'support' || mood === 'sleepy' || mood === 'reading' || mood === 'stargaze' || mood === 'curious'
-        ? '/art/ori-think.png'
-        : '/art/ori-wave.png'
+        ? asset('art/ori-think.png')
+        : asset('art/ori-wave.png')
 
   const filter = BODY_FILTER[body] || 'none'
 

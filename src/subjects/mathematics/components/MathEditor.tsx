@@ -182,64 +182,66 @@ export function MathEditor({
       )}
 
       {initialExpression && onStepsChange && !readOnly && (
-        <div className="cas-steps-box stack" style={{ gap: 8 }}>
-          <div className="row">
+        <details className="cas-steps-box" open={steps.length > 0}>
+          <summary className="row" style={{ cursor: 'pointer', listStyle: 'none', alignItems: 'center' }}>
             <small style={{ fontWeight: 700, color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <Sparkles size={14} /> Пошаговая проверка решения (CAS без ИИ)
+              <Sparkles size={14} /> Пошаговая проверка решения (черновик)
             </small>
             <small className="muted">Исходно: <MathPretty expr={initialExpression} /></small>
-          </div>
+          </summary>
 
-          {steps.length > 0 && (
-            <div className="cas-step-list stack" style={{ gap: 6 }}>
-              {steps.map((st, idx) => {
-                const fb = stepFeedback[idx]
-                return (
-                  <div key={idx} className={`cas-step-item ${fb?.ok ? 'is-ok' : fb?.status === 'error' ? 'is-err' : ''}`}>
-                    <div className="row" style={{ gap: 8 }}>
-                      <div className="flex" style={{ gap: 6 }}>
-                        <span className="cas-step-num">{idx + 1}</span>
-                        <MathPretty expr={st} />
+          <div className="stack" style={{ gap: 8, marginTop: 10 }}>
+            {steps.length > 0 && (
+              <div className="cas-step-list stack" style={{ gap: 6 }}>
+                {steps.map((st, idx) => {
+                  const fb = stepFeedback[idx]
+                  return (
+                    <div key={idx} className={`cas-step-item ${fb?.ok ? 'is-ok' : fb?.status === 'error' ? 'is-err' : ''}`}>
+                      <div className="row" style={{ gap: 8 }}>
+                        <div className="flex" style={{ gap: 6 }}>
+                          <span className="cas-step-num">{idx + 1}</span>
+                          <MathPretty expr={st} />
+                        </div>
+                        <button type="button" className="icon-mini" aria-label="Удалить шаг" onClick={() => removeStep(idx)}>
+                          <Trash2 size={14} />
+                        </button>
                       </div>
-                      <button type="button" className="icon-mini" aria-label="Удалить шаг" onClick={() => removeStep(idx)}>
-                        <Trash2 size={14} />
-                      </button>
+                      {fb && (
+                        <div className="cas-step-fb">
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 600 }}>
+                            {fb.ok ? <Check size={14} /> : fb.status === 'unsupported' ? <HelpCircle size={14} /> : <AlertTriangle size={14} />}
+                            {fb.errorCategory ? `[${fb.errorCategory}] ` : ''}{fb.message}
+                          </span>
+                          {fb.guidingQuestion && <small style={{ display: 'block', marginTop: 2 }}>{fb.guidingQuestion}</small>}
+                        </div>
+                      )}
                     </div>
-                    {fb && (
-                      <div className="cas-step-fb">
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 600 }}>
-                          {fb.ok ? <Check size={14} /> : fb.status === 'unsupported' ? <HelpCircle size={14} /> : <AlertTriangle size={14} />}
-                          {fb.errorCategory ? `[${fb.errorCategory}] ` : ''}{fb.message}
-                        </span>
-                        {fb.guidingQuestion && <small style={{ display: 'block', marginTop: 2 }}>{fb.guidingQuestion}</small>}
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          )}
+                  )
+                })}
+              </div>
+            )}
 
-          <div className="flex" style={{ gap: 8 }}>
-            <input
-              aria-label="Следующий шаг преобразования"
-              placeholder="Запиши промежуточный шаг, например: 3x + 6 = 15"
-              value={stepDraft}
-              style={{ flex: 1 }}
-              onFocus={() => setActiveTarget('step')}
-              onChange={e => setStepDraft(e.target.value)}
-              onKeyDown={e => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  addAndCheckStep()
-                }
-              }}
-            />
-            <button type="button" onClick={addAndCheckStep} disabled={!stepDraft.trim()}>
-              <Plus size={15} /> Проверить шаг
-            </button>
+            <div className="flex" style={{ gap: 8 }}>
+              <input
+                aria-label="Следующий шаг преобразования"
+                placeholder="Запиши промежуточный шаг, например: 3x + 6 = 15"
+                value={stepDraft}
+                style={{ flex: 1 }}
+                onFocus={() => setActiveTarget('step')}
+                onChange={e => setStepDraft(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    addAndCheckStep()
+                  }
+                }}
+              />
+              <button type="button" onClick={addAndCheckStep} disabled={!stepDraft.trim()}>
+                <Plus size={15} /> Проверить шаг
+              </button>
+            </div>
           </div>
-        </div>
+        </details>
       )}
     </div>
   )

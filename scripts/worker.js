@@ -6,6 +6,6 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
 self.addEventListener('fetch',e=>{
  const url=new URL(e.request.url)
  if(e.request.method!=='GET'||url.origin!==location.origin)return
- const key=e.request.mode==='navigate'?'/index.html':url.pathname
+ const key=e.request.mode==='navigate'?base+'index.html':url.pathname
  if(files.includes(key))e.respondWith(caches.open(name).then(async c=>await c.match(key)||fetch(e.request)))
 })

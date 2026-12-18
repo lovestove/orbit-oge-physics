@@ -702,7 +702,7 @@ export function verifyStep(prevRaw: string, nextRaw: string): StepCheckResult {
 
   try {
     const prevRel = parseRelation(prev)
-    const nextRel = parseRelation(next)
+    const nextRel = next.includes(';') ? null : parseRelation(next)
 
     // Case 1: Equation -> Equation (or multiple roots "x = 3; x = -3")
     if (prevRel?.op === '=') {
@@ -772,11 +772,12 @@ export function verifyStep(prevRaw: string, nextRaw: string): StepCheckResult {
       // ── Specific Misconception Diagnostics for Equations ──
 
       // 1) Distributive law error: e.g. 3(x + 2) = 15 -> 3x + 2 = 15
-      if (/\d\s*\*\s*\(|\d\s*\(/.test(prevRaw.replace(/\s+/g, '')) && !nextRaw.includes('(')) {
-        const mDist = prev.match(/(-?\d+)\*?\(([a-z])([+-]\d+)\)/)
+      const compactPrev = prev.replace(/\s+/g, '')
+      if (/\d\*?\(/.test(compactPrev) && !nextRaw.includes('(')) {
+        const mDist = compactPrev.match(/(-?\d+)\*?\(([a-z])([+-]\d+)\)/)
         if (mDist) {
           const k = Number(mDist[1]), v = mDist[2], c = Number(mDist[3])
-          const buggy = prev.replace(mDist[0], `${k}*${v}${c >= 0 ? '+' : ''}${c}`)
+          const buggy = compactPrev.replace(mDist[0], `${k}*${v}${c >= 0 ? '+' : ''}${c}`)
           try {
             const sBuggy = solveEquation(buggy)
             if (sBuggy.kind === sNext.kind && sameNumberSet(sBuggy.roots, sNext.roots)) {

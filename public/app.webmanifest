@@ -1,1 +1,1 @@
-{"name":"ORBIT · Физика ОГЭ","short_name":"ORBIT","start_url":"/","display":"standalone","background_color":"#FAF6F0","theme_color":"#FAF6F0","icons":[{"src":"/orbit.svg","type":"image/svg+xml","sizes":"any"}]}
+{"name":"ORBIT · Физика и Математика ОГЭ","short_name":"ORBIT","start_url":".","scope":".","display":"standalone","background_color":"#F5F6F8","theme_color":"#F5F6F8","icons":[{"src":"orbit.svg","type":"image/svg+xml","sizes":"any"}]}

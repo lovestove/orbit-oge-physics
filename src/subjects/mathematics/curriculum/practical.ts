@@ -42,7 +42,7 @@ export const PRACTICAL_TOPICS: MathTopic[] = [
     title: 'Покупки, скидки, тарифы и экономический выбор (№ 5)',
     section: 'Практическая математика',
     prereq: ['percents', 'tables-charts'],
-    codes: ['7.2', '7.3'],
+    codes: ['1.5', '7.2', '7.3'],
     numbers: [4, 5],
     level: 2,
     dimension: 'modeling',

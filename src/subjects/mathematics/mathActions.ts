@@ -1,4 +1,4 @@
-import { getMath, saveMath, save } from '../../store'
+import { getMath, saveMath, save, flushTime } from '../../store'
 import { generateMathTask } from './generators'
 import { rankMath } from './model'
 import type { MathEntry, MathSession } from './types'
@@ -14,6 +14,7 @@ export function issueMath(
   kind: MathEntry['kind'] = 'practice',
   opts?: { method?: string; holdout?: boolean; experimentArm?: string }
 ) {
+  flushTime()
   const m = getMath()
   const last = m.log.filter(e => e.id === id).at(-1)
   let seed = Math.floor(Math.random() * 500000) + 1
@@ -88,6 +89,7 @@ export function startCrossSubjectRepair(mathTopicId: string, physicsTopicId: str
 }
 
 export function advanceMath() {
+  flushTime()
   const m = getMath()
   const s = m.session
   if (!s) return

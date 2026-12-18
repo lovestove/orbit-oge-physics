@@ -91,6 +91,7 @@ export function FluencyTrainer() {
   const [done, setDone] = useState(0)
   const [okCount, setOkCount] = useState(0)
   const [startedAt, setStartedAt] = useState(() => Date.now())
+  const [sessionId, setSessionId] = useState(() => Date.now())
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null)
   const [timedMode, setTimedMode] = useState(false)
   const [secLeft, setSecLeft] = useState(60)
@@ -107,6 +108,7 @@ export function FluencyTrainer() {
   }, [timedMode, secLeft])
 
   const changeCategory = (c: Category) => {
+    const now = Date.now()
     setCat(c)
     setItem(makeDrill(c))
     setInput('')
@@ -114,7 +116,8 @@ export function FluencyTrainer() {
     setDone(0)
     setOkCount(0)
     setTimedMode(false)
-    setStartedAt(Date.now())
+    setStartedAt(now)
+    setSessionId(now)
   }
 
   const submit = (e: React.FormEvent) => {
@@ -131,14 +134,17 @@ export function FluencyTrainer() {
       setInput('')
       setItem(makeDrill(cat))
 
-      if (nextDone % 5 === 0) {
-        const avgSec = Math.max(1, Math.round((Date.now() - startedAt) / 1000 / nextDone))
-        saveMath({
-          fluency: [...getMath().fluency, { at: Date.now(), category: cat, total: nextDone, correct: nextOk, avgSeconds: avgSec, timed: timedMode }]
-        })
-        if (nextOk / nextDone >= 0.8) {
-          emitGame({ id: `fluency:${cat}:${Math.floor(Date.now() / 60000)}`, type: 'independent_solution', topicId: cat, difficulty: 1 })
-        }
+      const avgSec = Math.max(1, Math.round((Date.now() - startedAt) / 1000 / nextDone))
+      const entry = { at: sessionId, category: cat, total: nextDone, correct: nextOk, avgSeconds: avgSec, timed: timedMode }
+      const existing = getMath().fluency
+      const idx = existing.findIndex(f => f.at === sessionId)
+      const updated = idx >= 0
+        ? existing.map((f, i) => (i === idx ? entry : f))
+        : [...existing, entry]
+      saveMath({ fluency: updated })
+
+      if (nextDone % 5 === 0 && nextOk / nextDone >= 0.8) {
+        emitGame({ id: `fluency:${cat}:${sessionId}:${nextDone}`, type: 'independent_solution', topicId: cat, difficulty: 1 })
       }
     } catch {
       setFeedback({ ok: false, text: 'Введи число или дробь (например 0,25).' })

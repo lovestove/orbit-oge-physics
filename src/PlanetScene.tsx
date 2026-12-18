@@ -3,6 +3,7 @@ import { WORLD_SLOTS, WORLD_THEMES, WORLD_ITEMS, type WorldSlot } from './gameDa
 import { timePeriod, type GameState, type PetMood } from './game'
 import { Ori } from './Ori'
 import { WorldItemArt } from './WorldItems'
+import { asset } from './asset'
 
 interface PlanetSceneProps {
   game: GameState
@@ -26,7 +27,7 @@ export async function exportPlanetSnapshot(svg: SVGSVGElement, period: 'morning'
   const canvas = document.createElement('canvas')
   canvas.width = w; canvas.height = h
   const ctx = canvas.getContext('2d')!
-  const skySrc = period === 'night' ? '/art/sky-night.jpg' : period === 'evening' ? '/art/sky-evening.jpg' : '/art/sky-day.jpg'
+  const skySrc = period === 'night' ? asset('art/sky-night.jpg') : period === 'evening' ? asset('art/sky-evening.jpg') : asset('art/sky-day.jpg')
   await new Promise<void>(resolve => {
     const img = new Image()
     img.crossOrigin = 'anonymous'
@@ -86,7 +87,7 @@ export function PlanetScene({
   const isEvening = period === 'evening' || period === 'night'
   const isNight = period === 'night'
   const theme = WORLD_THEMES.find(t => t.id === game.world.theme) || WORLD_THEMES[0]
-  const skyImg = isNight ? '/art/sky-night.jpg' : period === 'evening' ? '/art/sky-evening.jpg' : '/art/sky-day.jpg'
+  const skyImg = isNight ? asset('art/sky-night.jpg') : period === 'evening' ? asset('art/sky-evening.jpg') : asset('art/sky-day.jpg')
   const skyGrad = isNight ? theme.skyNight : period === 'evening' ? theme.skyEvening : theme.skyDay
 
   const placedMap = useMemo(() => {

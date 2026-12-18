@@ -476,7 +476,7 @@ export function Stats() {
           </section>
 
           <section className="cozy-card stack">
-            <h2 style={{ margin: 0 }}>Вероятностный прогноз ОГЭ · Математика (Монте-Карло)</h2>
+            <h2 style={{ margin: 0 }}>Ориентир по баллам ОГЭ · Математика</h2>
             {mFuture ? (
               <>
                 <div className="row">
@@ -487,25 +487,27 @@ export function Stats() {
                 </div>
                 {!mFuture.reliable && (
                   <small className="muted" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                    <AlertTriangle size={14} /> Предварительная оценка (мало данных: {mFuture.dataPoints} наблюдений). Пройди 1 полный пробник и 10 тем для калибровки.
+                    <AlertTriangle size={14} /> Предварительная оценка (пока {mFuture.dataPoints} наблюдений). Пройди 1 полный пробник и 10 тем для точности.
                   </small>
                 )}
                 <small>
-                  Диапазон геометрии: <b>{mFuture.geoRange.join('–')} б.</b> · Вероятность цели «{math.profile.goal}»: <b>{mFuture.targetProbability}%</b> ·
-                  Распределение отметок: «2» {mFuture.markDistribution[2]}%, «3» {mFuture.markDistribution[3]}%, «4» {mFuture.markDistribution[4]}%, «5» {mFuture.markDistribution[5]}%
+                  Геометрия: <b>{mFuture.geoRange.join('–')} б.</b> · Вероятность цели «{math.profile.goal}»: <b>{mFuture.targetProbability}%</b> ·
+                  Оценки: «2» {mFuture.markDistribution[2]}%, «3» {mFuture.markDistribution[3]}%, «4» {mFuture.markDistribution[4]}%, «5» {mFuture.markDistribution[5]}%
                 </small>
                 <small className="muted">
-                  Главные точки роста (ожидаемые потери): {mFuture.risks.map(r => `№${r.n} (${r.isGeometry ? 'геом.' : 'алг.'})`).join(', ')}
+                  Главные точки роста: {mFuture.risks.map(r => `№${r.n} (${r.isGeometry ? 'геом.' : 'алг.'})`).join(', ')}
                 </small>
-                <div className="stack" style={{ gap: 4 }}>
-                  <strong style={{ fontSize: 13.5 }}>Сценарии подготовки (модель симуляции):</strong>
-                  {mFuture.scenarios.map(sc => (
-                    <small key={sc.label}>• {sc.label} → ориентир ~<b>{sc.projectedMid}</b> из 31 ({sc.note})</small>
-                  ))}
-                </div>
+                <details>
+                  <summary style={{ cursor: 'pointer', fontSize: 13.5, fontWeight: 600 }}>Сценарии по времени в день</summary>
+                  <div className="stack" style={{ gap: 4, marginTop: 8 }}>
+                    {mFuture.scenarios.map(sc => (
+                      <small key={sc.label}>• {sc.label} → ориентир ~<b>{sc.projectedMid}</b> из 31 ({sc.note})</small>
+                    ))}
+                  </div>
+                </details>
               </>
             ) : (
-              <p style={{ margin: 0 }}>Пока недостаточно реальных данных для прогноза: реши задачи минимум по 5 темам математики или пройди первый пробник.</p>
+              <p style={{ margin: 0 }}>Пока недостаточно реальных данных для ориентира: реши задачи минимум по 5 темам или пройди первый пробник.</p>
             )}
             {math.exams.map(e => (
               <div key={e.at}>
@@ -519,10 +521,10 @@ export function Stats() {
           {mWork.length > 0 && (
             <>
               <section className="cozy-card stack">
-                <h2 style={{ margin: 0 }}>Диагностика навыков и самооценка</h2>
-                <details open><summary>Калибровка уверенности</summary>{group(e => ['', 'Низкая', 'Средняя', 'Высокая'][e.confidence], mWork)}</details>
-                <details><summary>Контрольные семейства (перенос на незнакомые задачи)</summary>{group(e => e.holdout ? 'Контрольные (holdout)' : 'Тренировочные', mWork)}</details>
-                <details><summary>8-статусная карта навыков</summary>
+                <h2 style={{ margin: 0 }}>Разбор по темам и уверенности</h2>
+                <details open><summary>По уверенности</summary>{group(e => ['', 'Низкая', 'Средняя', 'Высокая'][e.confidence], mWork)}</details>
+                <details><summary>Новые задачи (перенос навыка)</summary>{group(e => e.holdout ? 'Новые варианты' : 'Тренировочные', mWork)}</details>
+                <details><summary>Темы и прогресс</summary>
                   {MATH_TOPICS.filter(t => mModel[t.id].count > 0).map(t => {
                     const s = mModel[t.id]
                     return <p key={t.id}><a href={`#lesson/${t.id}`} onClick={() => save({ activeSubject: 'mathematics' })}>{t.title}</a> · <b>{s.diagnosis.label}</b> ({Math.round(s.p * 100)}%, {s.independent}/{s.count})</p>
@@ -530,27 +532,27 @@ export function Stats() {
                 </details>
               </section>
               <section className="cozy-card stack">
-                <h2 style={{ margin: 0 }}>Категории ошибок (20 типов)</h2>
+                <h2 style={{ margin: 0 }}>Частые ошибки</h2>
                 {[...new Set(mWork.map(e => e.error).filter(Boolean))].map(key => <div className="row" key={key}>{key}<b>{mWork.filter(e => e.error === key).length}</b></div>)}
                 <a href="#errors" onClick={() => save({ activeSubject: 'mathematics' })}>Разобрать ошибки математики →</a>
               </section>
             </>
           )}
 
-          <section className="cozy-card stack">
-            <h2 style={{ margin: 0 }}>Персональные N-of-1 эксперименты</h2>
-            {nof1.map(exp => (
-              <div key={exp.experimentId} className="stack" style={{ gap: 2 }}>
-                <strong>{exp.title}</strong>
-                <small>{exp.armALabel}: n={exp.nA} ({exp.rateA !== null ? exp.rateA + '%' : '—'}) · {exp.armBLabel}: n={exp.nB} ({exp.rateB !== null ? exp.rateB + '%' : '—'})</small>
-                <small className="muted">{exp.conclusion}</small>
-              </div>
-            ))}
-          </section>
+          {math.experiments.length > 0 && (
+            <section className="cozy-card stack">
+              <h2 style={{ margin: 0 }}>Сравнение форматов обучения</h2>
+              {nof1.map(exp => (
+                <div key={exp.experimentId} className="stack" style={{ gap: 2 }}>
+                  <strong>{exp.title}</strong>
+                  <small>{exp.armALabel}: n={exp.nA} ({exp.rateA !== null ? exp.rateA + '%' : '—'}) · {exp.armBLabel}: n={exp.nB} ({exp.rateB !== null ? exp.rateB + '%' : '—'})</small>
+                  <small className="muted">{exp.conclusion}</small>
+                </div>
+              ))}
+            </section>
+          )}
         </>
       )}
-
-      <Backups />
     </div>
   )
 }

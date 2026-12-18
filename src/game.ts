@@ -499,6 +499,69 @@ export function computeQuests(game: GameState, topics: Topic[], state: State, sp
   return quests
 }
 
+export function computeMathQuests(
+  topTopic: { id: string; title: string; isGeometry?: boolean } | undefined,
+  dueCount: number,
+  openErrorsCount: number,
+  todayLog: Array<{ id: string; ok: boolean; kind: string; hints: number }>,
+  todayFluencyCount: number,
+  todayProofsCount: number
+): CozyQuest[] {
+  const quests: CozyQuest[] = []
+  if (topTopic) {
+    quests.push({
+      id: 'mq-learn',
+      title: `Разобрать: ${topTopic.title}`,
+      subtitle: topTopic.isGeometry ? 'Важно для порога по геометрии' : 'Короткий шаг по маршруту',
+      href: `#lesson/${topTopic.id}`,
+      stardust: 18,
+      done: todayLog.some(e => e.id === topTopic.id && e.ok),
+      kind: 'learn'
+    })
+  }
+  if (openErrorsCount > 0) {
+    quests.push({
+      id: 'mq-error',
+      title: 'Закрыть ошибку по математике',
+      subtitle: `Открытых тем: ${openErrorsCount}`,
+      href: '#errors',
+      stardust: 24,
+      done: todayLog.some(e => e.kind === 'repair' && e.ok && !e.hints),
+      kind: 'error'
+    })
+  } else if (dueCount > 0) {
+    quests.push({
+      id: 'mq-review',
+      title: 'Освежить правила и формулы',
+      subtitle: `Ждут повторения: ${dueCount}`,
+      href: '#review',
+      stardust: 20,
+      done: todayLog.some(e => e.kind === 'fact' && e.ok),
+      kind: 'review'
+    })
+  } else {
+    quests.push({
+      id: 'mq-fluency',
+      title: '5 примеров устного счёта',
+      subtitle: 'Без калькулятора — как на ОГЭ',
+      href: '#fluency',
+      stardust: 16,
+      done: todayFluencyCount > 0,
+      kind: 'lab'
+    })
+  }
+  quests.push({
+    id: 'mq-proof',
+    title: 'Короткое доказательство',
+    subtitle: 'Пошаговая тренировка к № 24',
+    href: '#proofs',
+    stardust: 28,
+    done: todayProofsCount > 0,
+    kind: 'mission'
+  })
+  return quests
+}
+
 export function petMoodFromContext(game: GameState, state: State, now = Date.now()): PetMood {
   const period = timePeriod(new Date(now))
   const last = state.log.at(-1)

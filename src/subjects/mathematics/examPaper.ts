@@ -183,8 +183,6 @@ export function mathPaper(variant: number): MathExamQuestion[] {
   ]
 
   const k20 = int(2, 5)
-  const vBoat = int(12, 18)
-  const t21 = (36 / (vBoat + 3) + 36 / (vBoat - 3))
   const m22 = int(2, 6)
   const k23 = int(2, 4), s23 = int(4, 10)
 
@@ -215,7 +213,7 @@ export function mathPaper(variant: number): MathExamQuestion[] {
       prompt: `Две трубы заполняют бассейн за ${variant % 2 === 0 ? '4 часа, а первая отдельно — за 6 часов. За сколько часов заполнит бассейн вторая труба одна?' : '6 часов, а первая отдельно — за 10 часов. За сколько часов заполнит бассейн вторая труба одна?'}`,
       key: variant % 2 === 0 ? '12' : '15',
       solution: variant % 2 === 0
-        ? `Пусть x > 0 — время второй трубы. 1/6 + 1/x = 1/4 ⇒ 1/x = 1/4 − 1/6 = 1/12 ⇒ x = 12 ч. (Контроль движения при v=${vBoat}, t=${t21.toFixed(2)}).`
+        ? `Пусть x > 0 — время второй трубы. 1/6 + 1/x = 1/4 ⇒ 1/x = 1/4 − 1/6 = 1/12 ⇒ x = 12 ч.`
         : 'Пусть x > 0 — время второй трубы. 1/10 + 1/x = 1/6 ⇒ 1/x = 1/6 − 1/10 = 2/30 = 1/15 ⇒ x = 15 ч.',
       rubric: p2Rubric, topicId: 'motion-work'
     },

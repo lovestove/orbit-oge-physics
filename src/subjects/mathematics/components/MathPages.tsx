@@ -18,7 +18,7 @@ import {
   AlertCircle,
   Link2
 } from 'lucide-react'
-import { useData, getMath, saveMath, getGame, emitGame, save } from '../../../store'
+import { useData, getMath, saveMath, getGame, emitGame, save, flushTime } from '../../../store'
 import { MATH_TOPICS, MATH_SECTIONS, findMathTopic, validateMathGraph } from '../curriculum'
 import { generateMathTask, validMathTask } from '../generators'
 import { checkMathAnswer } from '../cas'
@@ -88,6 +88,36 @@ export function MathPracticeTabs({ active }: { active: 'practice' | 'fluency' | 
 
 // ── 9-Level Interactive Math Lesson ─────────────────────────────────────────
 
+function normalizeScaffold(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[−–—]/g, '-')
+    .replaceAll(',', '.')
+    .replaceAll('·', '*')
+    .replaceAll('×', '*')
+    .replace(/\s+/g, ' ')
+    .replace(/\s*([=+\-*/;<>()[\]])\s*/g, '$1')
+}
+
+function scaffoldMatches(input: string, target: string): boolean {
+  const a = normalizeScaffold(input)
+  const b = normalizeScaffold(target)
+  if (!a) return false
+  if (a === b) return true
+  if (b.includes(';') && a.includes(';')) {
+    const as = a.split(';').map(s => s.replace(/^[a-z]=\s*/, '')).sort()
+    const bs = b.split(';').map(s => s.replace(/^[a-z]=\s*/, '')).sort()
+    if (as.length === bs.length && as.every((v, i) => v === bs[i])) return true
+  }
+  const strippedA = a.replace(/^(ответ:|x=|y=|m=|k=)/, '')
+  const strippedB = b.replace(/^(ответ:|x=|y=|m=|k=)/, '')
+  if (strippedA === strippedB) return true
+  const numA = Number(strippedA), numB = Number(strippedB)
+  if (Number.isFinite(numA) && Number.isFinite(numB) && strippedA !== '' && strippedB !== '' && Math.abs(numA - numB) < 1e-6) return true
+  return false
+}
+
 export function MathLearn({ topic }: { topic: MathTopic }) {
   useData()
   const m = getMath()
@@ -106,118 +136,116 @@ export function MathLearn({ topic }: { topic: MathTopic }) {
 
   const checkScaffold = (e: React.FormEvent) => {
     e.preventDefault()
-    const clean = scafInput.trim().toLowerCase().replaceAll(',', '.').replace(/\s+/g, ' ')
-    const target = topic.scaffold.answer.trim().toLowerCase().replaceAll(',', '.').replace(/\s+/g, ' ')
-    setScafState(clean === target ? 'ok' : 'err')
+    setScafState(scaffoldMatches(scafInput, topic.scaffold.answer) ? 'ok' : 'err')
   }
 
   return (
     <div className="reading stack">
       <div className="row">
-        <a href="#theory" className="back-link"><ArrowLeft size={16} /> Учебник математики · {topic.section}</a>
-        <a href={`#map/${topic.id}`} className="back-link"><Network size={15} /> На карте знаний</a>
+        <a href="#theory" className="back-link"><ArrowLeft size={16} /> Учебник · {topic.section}</a>
+        <a href={`#map/${topic.id}`} className="back-link"><Network size={15} /> Карта знаний</a>
       </div>
 
       <div className="lesson-hero">
         <span className="pill-soft">
-          {topic.section} · {topic.isGeometry ? 'Геометрия ОГЭ' : 'Алгебра / Практика'} · № {topic.numbers.join(', ')} ОГЭ
+          {topic.section} · № {topic.numbers.join(', ')} ОГЭ
         </span>
         <h1>{topic.title}</h1>
-        {topic.prereq.length > 0 && (
-          <div className="flex">
-            <small>Предварительные навыки:</small>
-            {topic.prereq.map(pid => (
-              <a key={pid} className="topic-chip" href={`#lesson/${pid}`}>{findMathTopic(pid).title}</a>
-            ))}
-          </div>
-        )}
       </div>
 
-      {/* Level 1 & 2: Why needed + Intuition */}
-      <section className="cozy-card stack">
-        <h2>1–2. Зачем это нужно и главная идея</h2>
-        <p style={{ margin: 0 }}><strong>Зачем:</strong> {topic.whyNeeded}</p>
-        <p style={{ margin: 0 }}><strong>Интуиция:</strong> {topic.intuition}</p>
-      </section>
-
-      {/* Level 3: Interactive Visual / Dynamic Geometry / Function Model */}
-      <details className="cozy-card" open onToggle={e => { if (e.currentTarget.open) setMethod('Визуализация') }}>
-        <summary style={{ fontWeight: 700, cursor: 'pointer' }}>
-          <Eye size={16} /> 3. Интерактивная визуальная модель (попробуй подвигать!)
-        </summary>
-        <div style={{ marginTop: 12 }}>
-          {topic.visualType === 'geometry' && <GeometryLab initial={(topic.visualId as GeometryTheoremId) || 'pythagoras'} embedded />}
-          {topic.visualType === 'functions' && <FunctionLab embedded />}
-          {topic.visualType === 'proof' && <ProofTrainer />}
-          {topic.visualType === 'visual' && <VisualMathLab initial={(topic.visualId as VisualModelId) || 'quadratic'} embedded />}
-        </div>
-      </details>
-
-      {/* Level 4 & 5: Formal definition + Why it works (Proof) */}
-      <section className="cozy-card stack">
-        <h2>4–5. Формальное правило и почему оно работает</h2>
+      {/* Core essence only: short intuition + main rule */}
+      <section className="cozy-card stack" style={{ gap: 14 }}>
+        <p style={{ margin: 0, fontSize: 16, lineHeight: 1.55 }}>{topic.intuition}</p>
         <div className="formula-card">{topic.formula}</div>
-        <p style={{ margin: 0 }}>{topic.formal}</p>
-        <div className="pill-note" style={{ margin: 0 }}>
-          <strong>Почему это работает (обоснование):</strong> {topic.proofWhy}
-        </div>
+        <p style={{ margin: 0, color: 'var(--muted)' }}>{topic.formal}</p>
       </section>
 
-      {/* Level 6: Worked Examples */}
-      <section className="cozy-card stack">
-        <h2>6. Разобранные примеры</h2>
-        {topic.examples.map((ex, idx) => (
-          <div key={idx} className="example-block stack" style={{ gap: 6 }}>
-            <b>{ex.title}: {ex.problem}</b>
-            <ol className="solve-steps" style={{ margin: 0 }}>
-              {ex.steps.map((st, i) => <li key={i}>{st}</li>)}
-            </ol>
-            <small className="muted">Почему так: {ex.why} · <b>Ответ: {ex.answer}</b></small>
+      <div className="flex" style={{ gap: 10 }}>
+        <button className="primary big-cta" onClick={begin}>Решить самостоятельно <ArrowRight size={18} /></button>
+        <button onClick={() => issueMath(topic.id, 1, 'fact')}>Повторить карточку</button>
+      </div>
+
+      {/* Calm progressive disclosure: open only what you want to read right now */}
+      <div className="stack" style={{ gap: 10 }}>
+        <details className="cozy-card" onToggle={e => { if (e.currentTarget.open) setMethod('Визуализация') }}>
+          <summary style={{ fontWeight: 700, cursor: 'pointer' }}>
+            <Eye size={16} style={{ verticalAlign: '-3px', marginRight: 6 }} />Потрогать интерактивную модель
+          </summary>
+          <div style={{ marginTop: 14 }}>
+            {topic.visualType === 'geometry' && <GeometryLab initial={(topic.visualId as GeometryTheoremId) || 'pythagoras'} embedded />}
+            {topic.visualType === 'functions' && <FunctionLab embedded />}
+            {topic.visualType === 'proof' && <ProofTrainer />}
+            {topic.visualType === 'visual' && <VisualMathLab initial={(topic.visualId as VisualModelId) || 'quadratic'} embedded />}
           </div>
-        ))}
-      </section>
-
-      {/* Level 7: Scaffolded Practice (Guidance Fading) */}
-      <section className="cozy-card stack">
-        <h2>7. Пробный шаг с опорой (заверши решение)</h2>
-        <p style={{ margin: 0 }}><strong>{topic.scaffold.prompt}</strong></p>
-        <div className="stack" style={{ gap: 4 }}>
-          {topic.scaffold.givenSteps.map((st, i) => <small key={i} className="muted">{st}</small>)}
-        </div>
-        <form className="flex" onSubmit={checkScaffold}>
-          <input
-            aria-label={topic.scaffold.blankPrompt}
-            placeholder={topic.scaffold.blankPrompt}
-            value={scafInput}
-            style={{ flex: 1 }}
-            onChange={e => { setScafInput(e.target.value); setScafState('idle') }}
-          />
-          <button type="submit">Проверить шаг</button>
-        </form>
-        {scafState === 'ok' && <small className="ok" style={{ fontWeight: 700 }}><Check size={14} /> Отлично! Теперь переходи к самостоятельной задаче.</small>}
-        {scafState === 'err' && <small className="accent">Подсказка: {topic.scaffold.hint}</small>}
-      </section>
-
-      {/* Level 8 & 9: OGE Exam + Deep Engineering / Space + Cross-Subject Physics links */}
-      <section className="cozy-card stack">
-        <h2>8–9. На ОГЭ · № {topic.numbers.join(', ')} и углубление</h2>
-        <p style={{ margin: 0 }}>{topic.exam}</p>
-        <p className="trap-note" style={{ margin: 0 }}>{topic.trap}</p>
-        <details>
-          <summary>Космос, ракетостроение и углубление</summary>
-          <p style={{ margin: '8px 0 0' }}>{topic.deep}</p>
         </details>
-        {physicsLinks.length > 0 && (
-          <div className="pill-note" style={{ margin: 0 }}>
-            <Link2 size={14} style={{ marginRight: 6 }} />
-            <strong>Связь с физикой в ORBIT:</strong> {physicsLinks.map(l => l.physicsLabel).join('; ')}
-          </div>
-        )}
-      </section>
 
-      <div className="flex">
-        <button className="primary" onClick={begin}>Решить самостоятельно <ArrowRight size={18} /></button>
-        <button onClick={() => issueMath(topic.id, 1, 'fact')}>Повторить по карточке</button>
+        <details className="cozy-card">
+          <summary style={{ fontWeight: 700, cursor: 'pointer' }}>Почему это работает</summary>
+          <div className="stack" style={{ gap: 10, marginTop: 12 }}>
+            <p style={{ margin: 0 }}>{topic.proofWhy}</p>
+            <p style={{ margin: 0, color: 'var(--muted)' }}><strong>Зачем нужно:</strong> {topic.whyNeeded}</p>
+          </div>
+        </details>
+
+        <details className="cozy-card">
+          <summary style={{ fontWeight: 700, cursor: 'pointer' }}>Разобранные примеры ({topic.examples.length})</summary>
+          <div className="stack" style={{ gap: 12, marginTop: 12 }}>
+            {topic.examples.map((ex, idx) => (
+              <div key={idx} className="example-block stack" style={{ gap: 6 }}>
+                <b>{ex.title}: {ex.problem}</b>
+                <ol className="solve-steps" style={{ margin: 0 }}>
+                  {ex.steps.map((st, i) => <li key={i}>{st}</li>)}
+                </ol>
+                <small className="muted">Ответ: <b>{ex.answer}</b> · {ex.why}</small>
+              </div>
+            ))}
+          </div>
+        </details>
+
+        <details className="cozy-card">
+          <summary style={{ fontWeight: 700, cursor: 'pointer' }}>Пробный шаг с подсказкой</summary>
+          <div className="stack" style={{ gap: 10, marginTop: 12 }}>
+            <p style={{ margin: 0 }}><strong>{topic.scaffold.prompt}</strong></p>
+            <div className="stack" style={{ gap: 4 }}>
+              {topic.scaffold.givenSteps.map((st, i) => <small key={i} className="muted">{st}</small>)}
+            </div>
+            <form className="flex" onSubmit={checkScaffold}>
+              <input
+                aria-label={topic.scaffold.blankPrompt}
+                placeholder={topic.scaffold.blankPrompt}
+                value={scafInput}
+                style={{ flex: 1 }}
+                onChange={e => { setScafInput(e.target.value); setScafState('idle') }}
+              />
+              <button type="submit">Проверить шаг</button>
+            </form>
+            {scafState === 'ok' && <small className="ok" style={{ fontWeight: 700 }}><Check size={14} /> Верно! Можно переходить к задаче.</small>}
+            {scafState === 'err' && <small className="accent">Подсказка: {topic.scaffold.hint}</small>}
+          </div>
+        </details>
+
+        <details className="cozy-card">
+          <summary style={{ fontWeight: 700, cursor: 'pointer' }}>На ОГЭ, ловушки и связи</summary>
+          <div className="stack" style={{ gap: 10, marginTop: 12 }}>
+            <p style={{ margin: 0 }}>{topic.exam}</p>
+            <p className="trap-note" style={{ margin: 0 }}>{topic.trap}</p>
+            <p style={{ margin: 0, color: 'var(--muted)' }}>{topic.deep}</p>
+            {topic.prereq.length > 0 && (
+              <div className="flex">
+                <small className="muted">Полезно знать до:</small>
+                {topic.prereq.map(pid => (
+                  <a key={pid} className="topic-chip" href={`#lesson/${pid}`}>{findMathTopic(pid).title}</a>
+                ))}
+              </div>
+            )}
+            {physicsLinks.length > 0 && (
+              <div className="pill-note" style={{ margin: 0 }}>
+                <Link2 size={14} style={{ marginRight: 6 }} />
+                <strong>В физике:</strong> {physicsLinks.map(l => l.physicsLabel).join('; ')}
+              </div>
+            )}
+          </div>
+        </details>
       </div>
     </div>
   )
@@ -245,6 +273,7 @@ export function MathSolve() {
   const update = (patch: Partial<typeof d>) => saveMath({ draft: { ...getMath().draft!, ...patch } })
 
   function mark(ok: boolean, error?: MathErrorCategory) {
+    flushTime()
     const cur = getMath().draft!
     const prevLogs = getMath().log.filter(x => x.id === d!.id)
     const wasOpenError = unresolvedMath(getMath().log).some(x => x.id === d!.id)
@@ -564,12 +593,12 @@ export function MathBrowse({ page }: { page: keyof typeof LABELS }) {
         <>
           <div className="practice-banner">
             <div>
-              <strong>ОГЭ по математике 2027: 25 заданий, 31 балл</strong>
-              <small>Тренируй любые номера № 1–25, решай 12 полных вариантов, тренируй устный счёт и доказательства № 24.</small>
+              <strong>Варианты ОГЭ по математике</strong>
+              <small>Задания № 1–25 и полные пробники с разбором.</small>
             </div>
             <div className="flex">
               <a className="btn primary" href="#exam/bank">Задания № 1–25</a>
-              <a className="btn" href="#exam">12 вариантов ОГЭ</a>
+              <a className="btn" href="#exam">Варианты ОГЭ</a>
             </div>
           </div>
           <div className="flex">
@@ -792,27 +821,31 @@ export function MathReview({ page }: { page: 'review' | 'errors' }) {
 export function MathLabHub({ initialTab = 'visual' }: { initialTab?: string }) {
   const validTab = (['visual', 'geometry', 'functions', 'proofs', 'fluency'].includes(initialTab) ? initialTab : 'visual') as 'visual' | 'geometry' | 'functions' | 'proofs' | 'fluency'
   const [tab, setTab] = useState(validTab)
+  const switchTab = (k: typeof tab) => {
+    setTab(k)
+    if (location.hash !== `#lab/${k}`) history.replaceState(null, '', `#lab/${k}`)
+  }
 
   return (
     <div className="stack">
       <div className="row page-head">
         <div>
-          <h1>Математические лаборатории ORBIT</h1>
+          <h1>Лаборатории математики</h1>
           <p className="muted" style={{ margin: '4px 0 0' }}>
-            Наглядные модели, динамическая геометрия (16 теорем), интерактивные графики, доказательства и тренажёр счёта.
+            Выбери один инструмент — наглядные модели, геометрия, графики, доказательства или счёт.
           </p>
         </div>
       </div>
 
       <div className="subtabs" role="tablist" aria-label="Лаборатории математики">
         {([
-          ['visual', 'Визуальная математика', Sparkles],
-          ['geometry', 'Геометрия (16 теорем)', Shapes],
-          ['functions', 'Графики функций', LineChart],
+          ['visual', 'Наглядные модели', Sparkles],
+          ['geometry', 'Геометрия', Shapes],
+          ['functions', 'Графики', LineChart],
           ['proofs', 'Доказательства', ShieldCheck],
-          ['fluency', 'Счёт без калькулятора', Zap]
+          ['fluency', 'Счёт', Zap]
         ] as const).map(([k, lbl, Icon]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'is-active' : ''} onClick={() => setTab(k)}>
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'is-active' : ''} onClick={() => switchTab(k)}>
             <Icon size={16} /> {lbl}
           </button>
         ))}

@@ -7,6 +7,7 @@ import { skills } from './model'
 import { emitGame, updateGame, useData, getGame } from './store'
 import { go } from './actions'
 import { playRegion } from './sound'
+import { asset } from './asset'
 
 interface WorldMapProps {
   recommendedRegionId?: string
@@ -56,7 +57,7 @@ export function WorldMap({ recommendedRegionId }: WorldMapProps) {
 
   return (
     <div className="world-map-wrap stack">
-      <div className="map-stage" style={{ backgroundImage: `url('/art/map-atlas.jpg')` }}>
+      <div className="map-stage" style={{ backgroundImage: `url('${asset('art/map-atlas.jpg')}')` }}>
         <svg viewBox="0 0 1000 620" className="map-paths" aria-hidden="true" preserveAspectRatio="none">
           <defs>
             <radialGradient id="mg1" cx="20%" cy="75%" r="35%"><stop offset="0%" stopColor="#CBEAD8" stopOpacity="0.65" /><stop offset="100%" stopColor="#CBEAD8" stopOpacity="0" /></radialGradient>

@@ -80,7 +80,15 @@ export function notifyReward(t:RewardToast){
 }
 export function useRewardToast(){return useSyncExternalStore(fn=>{toastListeners.add(fn);return ()=>{toastListeners.delete(fn)}},()=>currentToast)}
 export function valid(s:State){
- if(!s||s.version!==1||![3,4,5].includes(s.profile?.goal)||!(s.profile.duration>0&&s.profile.duration<=300)||!(s.profile.available>0&&s.profile.available<=600)||typeof s.profile.date!=='string'||!Array.isArray(s.log)||!Array.isArray(s.exams)||!Array.isArray(s.notes)||!s.activity||!s.log.every((e:Entry)=>typeof e.id==='string'&&Number.isFinite(e.at)&&typeof e.ok==='boolean'&&e.hints>=0&&e.hints<=7&&Number.isFinite(e.seconds))||!s.exams.every(x=>Array.isArray(x.scores)&&x.scores.length===22&&x.scores.every(Number.isFinite)&&x.scores.reduce((a,b)=>a+b,0)===x.total)||!s.notes.every(n=>typeof n.text==='string'))throw Error('Копия повреждена или создана в другой версии')
+ if(!s||s.version!==1||![3,4,5].includes(s.profile?.goal)||!(s.profile.duration>0&&s.profile.duration<=300)||!(s.profile.available>0&&s.profile.available<=600)||typeof s.profile.date!=='string'||!Array.isArray(s.log)||!Array.isArray(s.exams)||!Array.isArray(s.notes)||!s.activity||typeof s.activity!=='object'||!s.log.every((e:Entry)=>typeof e.id==='string'&&Number.isFinite(e.at)&&typeof e.ok==='boolean'&&e.hints>=0&&e.hints<=7&&Number.isFinite(e.seconds))||!s.exams.every(x=>Array.isArray(x.scores)&&x.scores.length===22&&x.scores.every(Number.isFinite)&&x.scores.reduce((a,b)=>a+b,0)===x.total)||!s.notes.every(n=>typeof n.text==='string'))throw Error('Копия повреждена или создана в другой версии')
+ const m=s.subjects?.mathematics
+ if(m!==undefined){
+  if(!m||typeof m!=='object')throw Error('Раздел математики повреждён')
+  if(m.log!==undefined&&(!Array.isArray(m.log)||!m.log.every(e=>typeof e?.id==='string'&&Number.isFinite(e.at)&&typeof e.ok==='boolean'&&e.hints>=0&&e.hints<=7&&Number.isFinite(e.seconds))))throw Error('Журнал математики повреждён')
+  if(m.exams!==undefined&&(!Array.isArray(m.exams)||!m.exams.every(x=>Array.isArray(x?.scores)&&x.scores.length===25&&x.scores.every(Number.isFinite)&&Number.isFinite(x.total))))throw Error('Результаты пробников математики повреждены')
+  if(m.fluency!==undefined&&(!Array.isArray(m.fluency)||!m.fluency.every(f=>Number.isFinite(f?.at)&&Number.isFinite(f?.total)&&Number.isFinite(f?.correct))))throw Error('Журнал вычислений повреждён')
+  if(m.proofs!==undefined&&(!Array.isArray(m.proofs)||!m.proofs.every(p=>Number.isFinite(p?.at)&&typeof p?.ok==='boolean')))throw Error('Журнал доказательств повреждён')
+ }
  return s
 }
 export function pack(s:State){
@@ -186,11 +194,15 @@ export function emitGame(ev:GameEvent,quiet=false){
   }
  }
 }
+let activeFlush:(()=>void)|null=null
+export function flushTime(){activeFlush?.()}
 export function backup(){
- return JSON.stringify({state,extra:Object.fromEntries(extras.map(k=>[k,localStorage.getItem(k)]))},null,2)
+ flushTime()
+ const extraObj:Record<string,string|null>=Object.fromEntries(extras.map(k=>[k,localStorage.getItem(k)]))
+ return JSON.stringify({state,extra:extraObj,prefs:{labGuided:localStorage.getItem('orbit-lab-guided')}},null,2)
 }
 export function restore(raw:string){
- const {state:s,extra}=JSON.parse(raw)
+ const {state:s,extra,prefs}=JSON.parse(raw)
  valid(s)
  for(const k of extras)if(extra?.[k])JSON.parse(extra[k])
  if(!confirm('Заменить текущий прогресс и черновики данными из копии?'))return
@@ -201,9 +213,11 @@ export function restore(raw:string){
  last=packed
  state=migrated
  extras.forEach(k=>extra?.[k]?localStorage.setItem(k,extra[k]):localStorage.removeItem(k))
+ if(prefs&&typeof prefs.labGuided==='string')localStorage.setItem('orbit-lab-guided',prefs.labGuided)
  location.hash='today';location.reload()
 }
 export function track(){
+ if(activeFlush)return activeFlush
  let active=Date.now(),tick=active
  for(const name of ['pointerdown','keydown','scroll','focus'])window.addEventListener(name,()=>active=Date.now(),{passive:true})
  function flush(){
@@ -214,7 +228,7 @@ export function track(){
   if(getActiveSubject()==='mathematics'){
    const m=getMath()
    const mSolving=page==='#solve'&&m.draft&&!m.draft.checked
-   const mStudying=(mSolving&&(m.draft?.kind==='session'||m.draft?.kind==='diagnostic')||page==='#lesson')&&m.session&&m.session.stage!=='done'
+   const mStudying=(mSolving&&(m.draft?.kind==='session'||m.draft?.kind==='diagnostic'||m.draft?.kind==='cross_repair')||page==='#lesson')&&m.session&&m.session.stage!=='done'
    save({
     activity:{...activity,[date]:(activity[date]||0)+dt},
     subjects:{
@@ -233,6 +247,7 @@ export function track(){
   const studying=(solving&&draft.kind==='session'||solving&&draft.kind==='diagnostic'||page==='#lesson')&&session&&session.stage!=='done'
   save({activity:{...activity,[date]:(activity[date]||0)+dt},...(solving?{draft:{...draft,seconds:draft.seconds+dt}}:{}),...(studying?{session:{...session,seconds:session.seconds+dt}}:{})})
  }
+ activeFlush=flush
  setInterval(()=>{if(!document.hidden)flush()},15000)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else tick=active=Date.now()})
  window.addEventListener('pagehide',flush)

@@ -18,6 +18,7 @@ interface ExamDraft {
   scratch: string
   stage: 'taking' | 'selfcheck' | 'done'
   index: number
+  resultAt?: number
 }
 
 const MODES: { id: MathExamResult['mode']; title: string; desc: string; minutes: number }[] = [
@@ -70,6 +71,39 @@ export function MathExam({
     const id = setInterval(() => setNowTick(Date.now()), 1000)
     return () => clearInterval(id)
   }, [draft?.stage])
+
+  // Auto-advance / lock inputs when exam timer expires (matches official exam time limit)
+  useEffect(() => {
+    if (!draft || draft.stage !== 'taking') return
+    const elapsed = Math.floor((nowTick - draft.startedAt) / 1000)
+    if (elapsed < draft.durationSec) return
+    const allQs = mathPaper(draft.variant)
+    const qs = filterExamQuestions(allQs, draft.mode, [])
+    const hasPart2 = qs.some(q => q.part === 2)
+    if (hasPart2) {
+      setDraft(d => (d && d.stage === 'taking' ? { ...d, stage: 'selfcheck', index: Math.max(0, qs.findIndex(q => q.part === 2)) } : d))
+    } else {
+      const fullScores = Array(25).fill(0)
+      let autoScore = 0, geoScore = 0, algScore = 0, maxTotal = 0
+      for (const q of qs) {
+        maxTotal += q.max
+        const pts = gradePart1Answer(draft.answers[q.n] || '', q)
+        autoScore += pts
+        fullScores[q.n - 1] = pts
+        if (q.isGeometry) geoScore += pts
+        else algScore += pts
+      }
+      const geoPassed = draft.mode === 'algebra' || draft.mode === 'practical' ? true : geoScore >= mathExamSpec.minGeometryPoints
+      const mark = mathMarkFromScores(autoScore, geoPassed ? Math.max(2, geoScore) : geoScore)
+      const res: MathExamResult = {
+        at: Date.now(), mode: draft.mode, scores: fullScores, total: autoScore, maxTotal,
+        algScore, geoScore, geoPassed, autoScore, selfScore: 0, mark,
+        seconds: draft.durationSec, variant: draft.variant, version: mathExamSpec.version
+      }
+      onFinish(res)
+      setDraft(d => (d ? { ...d, stage: 'done', resultAt: res.at } : null))
+    }
+  }, [nowTick, draft, onFinish])
 
   const failedNumbers = (() => {
     const last = results.filter(r => r.mode === 'full').at(-1)
@@ -240,11 +274,11 @@ export function MathExam({
         version: mathExamSpec.version
       }
       onFinish(res)
-      updateDraft({ stage: 'done' })
+      updateDraft({ stage: 'done', resultAt: res.at })
     }
 
     if (draft.stage === 'done') {
-      const latest = results.at(-1)
+      const latest = (draft.resultAt ? results.find(r => r.at === draft.resultAt) : null) || results.at(-1)
       return (
         <div className="stack narrow">
           <section className="cozy-card stack" style={{ gap: 10 }}>
@@ -462,13 +496,13 @@ export function MathExam({
       <section className="cozy-card stack" style={{ gap: 12 }}>
         <div className="two-col">
           <label>
-            Режим экзамена (8 режимов)
+            Режим экзамена
             <select value={mode} onChange={e => setMode(e.target.value as MathExamResult['mode'])}>
               {MODES.map(m => <option key={m.id} value={m.id}>{m.title} ({m.minutes} мин)</option>)}
             </select>
           </label>
           <label>
-            Вариант КИМ (12 вариантов)
+            Вариант КИМ
             <select value={variant} onChange={e => setVariant(+e.target.value)}>
               {MATH_EXAM_VARIANTS.map(v => (
                 <option key={v} value={v}>Вариант {v} ({['Шины', 'Участок', 'Листы А0–А6', 'Тарифы'][(v - 1) % 4]})</option>
