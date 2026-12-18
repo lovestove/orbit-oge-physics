@@ -1,0 +1,1064 @@
+/* ==========================================================================
+   ORBIT × BRILLIANT Design System
+   Crisp pure-white canvas (and charcoal dark mode), tactile 3D bottom-lip
+   cards & buttons, bold high-contrast ink, vivid color-coded math semantics,
+   and first-class responsive KaTeX typography (down to 320px).
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* Core Brilliant Semantic Palette */
+  --br-green: #2EB84A;
+  --br-green-lip: #1E8A35;
+  --br-green-soft: #E9F8EC;
+  --br-green-ink: #146326;
+
+  --br-blue: #2B6CF6;
+  --br-blue-lip: #1B4FD1;
+  --br-blue-soft: #EBF2FF;
+  --br-blue-ink: #1744B8;
+
+  --br-amber: #F5A623;
+  --br-amber-lip: #C77F0B;
+  --br-amber-soft: #FEF5E3;
+  --br-amber-ink: #8C5506;
+
+  --br-purple: #7C5CFA;
+  --br-purple-lip: #5A3AD4;
+  --br-purple-soft: #F2EEFF;
+  --br-purple-ink: #4A2FB8;
+
+  --br-coral: #F05252;
+  --br-coral-lip: #C62E2E;
+  --br-coral-soft: #FDECEC;
+  --br-coral-ink: #A32020;
+
+  --br-black: #17191E;
+  --br-black-lip: #000000;
+
+  /* Re-bind global ORBIT tokens to crisp Brilliant Light */
+  --bg: #FFFFFF;
+  --bg-soft: #F7F8FA;
+  --panel: #FFFFFF;
+  --surface: #F4F5F7;
+  --surface-warm: #FEF5E3;
+  --line: #E5E7EB;
+  --line-strong: #CBD0D8;
+  --lip: #D4D8E0;
+
+  --text: #111827;
+  --muted: #5B6472;
+  --ink: #111827;
+  --dark: #17191E;
+
+  --accent: #6A4AF7;
+  --accent-soft: #F1EDFF;
+  --accent-deep: #4A2FB8;
+  --accent-lip: #4A2FB8;
+
+  --cyan: #2B6CF6;
+  --cyan-soft: #EBF2FF;
+  --amber: #F5A623;
+  --sun: #FEF5E3;
+  --sun-ink: #8C5506;
+  --mint: #E9F8EC;
+  --mint-ink: #146326;
+  --peach: #FEF5E3;
+  --peach-ink: #8C5506;
+  --rose: #FDECEC;
+  --rose-ink: #A32020;
+  --error: #D93838;
+
+  --shadow: 0 4px 0 #E1E4EA;
+  --shadow-soft: 0 2px 0 #E5E7EB;
+  --radius-xl: 22px;
+  --radius: 18px;
+  --radius-sm: 14px;
+  --radius-pill: 999px;
+
+  --br-dot: #DCE0E8;
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* Mathematics uses Brilliant Iconic Blue as primary accent */
+:root[data-subject="mathematics"] {
+  --accent: #2B6CF6;
+  --accent-soft: #EBF2FF;
+  --accent-deep: #1744B8;
+  --accent-lip: #1B4FD1;
+  --cyan: #0EA5A4;
+  --cyan-soft: #E6F8F8;
+}
+
+/* Brilliant Crisp Charcoal Dark Mode */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --br-green: #38CF58;
+  --br-green-lip: #208F38;
+  --br-green-soft: rgba(56, 207, 88, 0.14);
+  --br-green-ink: #7DF094;
+
+  --br-blue: #5B93FF;
+  --br-blue-lip: #2E61C9;
+  --br-blue-soft: rgba(91, 147, 255, 0.15);
+  --br-blue-ink: #9DC0FF;
+
+  --br-amber: #FBBF45;
+  --br-amber-lip: #B88114;
+  --br-amber-soft: rgba(251, 191, 69, 0.14);
+  --br-amber-ink: #FFD985;
+
+  --br-purple: #A18AFF;
+  --br-purple-lip: #6D52DB;
+  --br-purple-soft: rgba(161, 138, 255, 0.15);
+  --br-purple-ink: #C9BAFF;
+
+  --br-coral: #FF6B6B;
+  --br-coral-lip: #BE3434;
+  --br-coral-soft: rgba(255, 107, 107, 0.15);
+  --br-coral-ink: #FFA8A8;
+
+  --br-black: #F3F4F6;
+  --br-black-lip: #9CA3AF;
+
+  --bg: #0F1216;
+  --bg-soft: #14181F;
+  --panel: #171C24;
+  --surface: #1F2631;
+  --surface-warm: #2A2417;
+  --line: #2B3340;
+  --line-strong: #3B4657;
+  --lip: #080A0D;
+
+  --text: #F3F4F6;
+  --muted: #9BA4B5;
+  --ink: #F3F4F6;
+  --dark: #F3F4F6;
+
+  --accent: #9E85FF;
+  --accent-soft: rgba(158, 133, 255, 0.16);
+  --accent-deep: #C7B9FF;
+  --accent-lip: #5D42CC;
+
+  --cyan: #5B93FF;
+  --cyan-soft: rgba(91, 147, 255, 0.14);
+  --amber: #FBBF45;
+  --sun: rgba(251, 191, 69, 0.16);
+  --sun-ink: #FFD985;
+  --mint: rgba(56, 207, 88, 0.14);
+  --mint-ink: #7DF094;
+  --peach: rgba(251, 191, 69, 0.14);
+  --peach-ink: #FFD985;
+  --rose: rgba(255, 107, 107, 0.15);
+  --rose-ink: #FFA8A8;
+  --error: #FF6B6B;
+
+  --shadow: 0 4px 0 #07090C;
+  --shadow-soft: 0 2px 0 #080A0D;
+  --br-dot: #252C38;
+}
+
+:root[data-theme="dark"][data-subject="mathematics"] {
+  --accent: #5B93FF;
+  --accent-soft: rgba(91, 147, 255, 0.16);
+  --accent-deep: #9DC0FF;
+  --accent-lip: #2E61C9;
+  --cyan: #38D2C8;
+  --cyan-soft: rgba(56, 210, 200, 0.14);
+}
+
+/* Pure Brilliant background — zero blobs or parchment gradients */
+body {
+  background-color: var(--bg) !important;
+  background-image: none !important;
+  color: var(--text);
+}
+
+/* Top Navigation — clean Brilliant white header */
+.top-nav {
+  background: var(--bg) !important;
+  border-bottom: 2px solid var(--line) !important;
+  backdrop-filter: none !important;
+}
+
+.subject-switcher {
+  background: var(--surface) !important;
+  border: 2px solid var(--line) !important;
+  padding: 3px;
+}
+
+.subj-pill.is-active {
+  background: var(--text) !important;
+  color: var(--bg) !important;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+}
+
+/* Crisp Brilliant Cards */
+.cozy-card,
+.br-card {
+  background: var(--panel);
+  border: 2px solid var(--line) !important;
+  border-radius: var(--radius) !important;
+  box-shadow: 0 3px 0 var(--lip) !important;
+}
+
+.cozy-card.is-ok,
+.br-card.is-ok {
+  border-color: var(--br-green) !important;
+  box-shadow: 0 3px 0 var(--br-green-lip) !important;
+}
+
+.cozy-card.is-soft {
+  border-color: var(--br-amber) !important;
+  box-shadow: 0 3px 0 var(--br-amber-lip) !important;
+}
+
+/* Tactile 3D Brilliant Buttons */
+button,
+.btn {
+  border: 2px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: 0 3px 0 var(--lip);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease, border-color 0.12s ease;
+}
+
+button:hover:not(:disabled),
+.btn:hover {
+  background: var(--surface);
+  border-color: var(--line-strong);
+}
+
+button:active:not(:disabled),
+.btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--lip);
+}
+
+button:disabled {
+  opacity: 0.45;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+button.primary,
+.btn.primary {
+  background: var(--br-green) !important;
+  border-color: var(--br-green-lip) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 4px 0 var(--br-green-lip) !important;
+}
+
+button.primary:hover:not(:disabled),
+.btn.primary:hover {
+  filter: brightness(1.04);
+}
+
+button.primary:active:not(:disabled),
+.btn.primary:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--br-green-lip) !important;
+}
+
+button.br-btn-dark,
+.btn.br-btn-dark {
+  background: var(--br-black) !important;
+  border-color: var(--br-black-lip) !important;
+  color: var(--bg) !important;
+  box-shadow: 0 4px 0 var(--br-black-lip) !important;
+}
+
+button.br-btn-dark:active:not(:disabled),
+.btn.br-btn-dark:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--br-black-lip) !important;
+}
+
+button.br-btn-blue,
+.btn.br-btn-blue {
+  background: var(--br-blue) !important;
+  border-color: var(--br-blue-lip) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 4px 0 var(--br-blue-lip) !important;
+}
+
+button[aria-pressed="true"] {
+  background: var(--accent-soft) !important;
+  border-color: var(--accent) !important;
+  color: var(--accent-deep) !important;
+  box-shadow: 0 3px 0 var(--accent-lip) !important;
+}
+
+/* Subtabs styled as crisp Brilliant segmented strip */
+.subtabs {
+  background: var(--surface) !important;
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  padding: 4px;
+  gap: 4px;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.subtabs a,
+.subtabs button {
+  border: 2px solid transparent !important;
+  box-shadow: none !important;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 12px;
+  padding: 7px 12px;
+  font-weight: 700;
+  font-size: 13.5px;
+  min-height: 36px;
+}
+
+.subtabs a.is-active,
+.subtabs button.is-active {
+  background: var(--panel) !important;
+  border-color: var(--line) !important;
+  color: var(--text) !important;
+  box-shadow: 0 2px 0 var(--lip) !important;
+}
+
+/* Inputs & Selects */
+input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  background: var(--panel);
+  border: 2px solid var(--line-strong);
+  border-radius: 12px;
+  color: var(--text);
+  font-weight: 500;
+}
+
+input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* Brilliant Range Sliders */
+input[type="range"] {
+  accent-color: var(--accent);
+  width: 100%;
+  cursor: pointer;
+}
+
+/* Dot-grid mathematical canvas (iconic Brilliant visual surface) */
+.br-canvas {
+  background-color: var(--panel);
+  background-image: radial-gradient(var(--br-dot) 1.25px, transparent 1.25px);
+  background-size: 18px 18px;
+  border: 2px solid var(--line);
+  border-radius: 18px;
+  padding: 12px;
+  overflow: hidden;
+  max-width: 100%;
+}
+
+.br-canvas svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  background: transparent !important;
+}
+
+/* Formula Box & Anatomy Chips */
+.formula-card,
+.br-formula-box {
+  background: var(--bg-soft) !important;
+  border: 2px solid var(--line) !important;
+  border-radius: 16px !important;
+  padding: 14px 16px !important;
+  color: var(--text) !important;
+  font-weight: 600;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.br-formula-main {
+  text-align: center;
+  color: var(--text);
+  font-size: clamp(16px, 2.4vw, 20px);
+}
+
+.br-formula-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line-strong);
+}
+
+.br-sym-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 2px solid var(--line);
+  background: var(--panel);
+  font-size: 12.5px;
+  font-weight: 600;
+  max-width: 100%;
+}
+
+.br-sym-tex {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 8px;
+  font-weight: 700;
+}
+
+.br-sym-chip.is-blue { border-color: var(--br-blue); background: var(--br-blue-soft); color: var(--br-blue-ink); }
+.br-sym-chip.is-green { border-color: var(--br-green); background: var(--br-green-soft); color: var(--br-green-ink); }
+.br-sym-chip.is-amber { border-color: var(--br-amber); background: var(--br-amber-soft); color: var(--br-amber-ink); }
+.br-sym-chip.is-purple { border-color: var(--br-purple); background: var(--br-purple-soft); color: var(--br-purple-ink); }
+.br-sym-chip.is-coral { border-color: var(--br-coral); background: var(--br-coral-soft); color: var(--br-coral-ink); }
+
+/* KaTeX typography & mobile 320px safety */
+.katex {
+  color: var(--text);
+  font-size: 1.05em;
+}
+
+.katex-inline {
+  display: inline;
+  vertical-align: baseline;
+}
+
+.katex-scroll {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 3px 2px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.katex-display {
+  margin: 0.2em 0 !important;
+}
+
+@media (max-width: 420px) {
+  .br-formula-main .katex,
+  .formula-card .katex {
+    font-size: 0.94em;
+  }
+}
+
+/* Segmented Brilliant Progress Bar */
+.br-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.br-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.br-progress-track {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+}
+
+.br-progress-seg {
+  height: 9px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.br-progress-seg.is-done {
+  background: var(--br-green);
+  border-color: var(--br-green-lip);
+}
+
+.br-progress-seg.is-active {
+  background: var(--accent);
+  border-color: var(--accent-lip);
+}
+
+/* Brilliant Step Card & Badge */
+.br-step-card {
+  background: var(--panel);
+  border: 2px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 4px 0 var(--lip);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.br-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  border: 1.5px solid transparent;
+}
+
+.br-badge.is-blue { background: var(--br-blue-soft); color: var(--br-blue-ink); border-color: var(--br-blue); }
+.br-badge.is-green { background: var(--br-green-soft); color: var(--br-green-ink); border-color: var(--br-green); }
+.br-badge.is-amber { background: var(--br-amber-soft); color: var(--br-amber-ink); border-color: var(--br-amber); }
+.br-badge.is-purple { background: var(--br-purple-soft); color: var(--br-purple-ink); border-color: var(--br-purple); }
+.br-badge.is-coral { background: var(--br-coral-soft); color: var(--br-coral-ink); border-color: var(--br-coral); }
+
+/* Tactile Choice Grid (Brilliant Quiz Tiles) */
+.br-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+.br-choice {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 52px;
+  padding: 11px 14px;
+  border-radius: 15px;
+  border: 2px solid var(--line-strong);
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 700;
+  font-size: 14.5px;
+  text-align: left;
+  box-shadow: 0 3px 0 var(--lip);
+  cursor: pointer;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.br-choice:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--bg-soft);
+}
+
+.br-choice-key {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  border: 1.5px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.br-choice.is-selected {
+  background: var(--br-blue-soft) !important;
+  border-color: var(--br-blue) !important;
+  color: var(--br-blue-ink) !important;
+  box-shadow: 0 3px 0 var(--br-blue-lip) !important;
+}
+
+.br-choice.is-selected .br-choice-key {
+  background: var(--br-blue);
+  border-color: var(--br-blue);
+  color: #FFFFFF;
+}
+
+.br-choice.is-correct {
+  background: var(--br-green-soft) !important;
+  border-color: var(--br-green) !important;
+  color: var(--br-green-ink) !important;
+  box-shadow: 0 3px 0 var(--br-green-lip) !important;
+}
+
+.br-choice.is-correct .br-choice-key {
+  background: var(--br-green);
+  border-color: var(--br-green);
+  color: #FFFFFF;
+}
+
+.br-choice.is-wrong {
+  background: var(--br-coral-soft) !important;
+  border-color: var(--br-coral) !important;
+  color: var(--br-coral-ink) !important;
+  box-shadow: 0 3px 0 var(--br-coral-lip) !important;
+}
+
+.br-choice.is-wrong .br-choice-key {
+  background: var(--br-coral);
+  border-color: var(--br-coral);
+  color: #FFFFFF;
+}
+
+/* Brilliant Feedback Sheet ("Верно!" / "Не совсем — почему?") */
+.br-feedback-sheet {
+  border-radius: 18px;
+  border: 2px solid var(--br-green);
+  background: var(--br-green-soft);
+  box-shadow: 0 4px 0 var(--br-green-lip);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: br-pop 0.18s ease-out;
+}
+
+.br-feedback-sheet.is-miss {
+  border-color: var(--br-coral);
+  background: var(--br-coral-soft);
+  box-shadow: 0 4px 0 var(--br-coral-lip);
+}
+
+.br-feedback-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.br-feedback-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 16px;
+  color: var(--br-green-ink);
+}
+
+.br-feedback-sheet.is-miss .br-feedback-title {
+  color: var(--br-coral-ink);
+}
+
+.br-feedback-why {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1.5px solid var(--line);
+  font-size: 14px;
+  color: var(--text);
+}
+
+/* Brilliant Callout Blocks */
+.br-callout {
+  border-radius: 14px;
+  padding: 12px 14px;
+  border: 2px solid var(--line);
+  border-left-width: 5px;
+  background: var(--bg-soft);
+  font-size: 14.5px;
+}
+
+.br-callout.is-blue { border-left-color: var(--br-blue); background: var(--br-blue-soft); }
+.br-callout.is-green { border-left-color: var(--br-green); background: var(--br-green-soft); }
+.br-callout.is-amber { border-left-color: var(--br-amber); background: var(--br-amber-soft); }
+.br-callout.is-purple { border-left-color: var(--br-purple); background: var(--br-purple-soft); }
+.br-callout.is-coral { border-left-color: var(--br-coral); background: var(--br-coral-soft); }
+
+/* Trap note & pill note harmonized with Brilliant */
+.trap-note {
+  background: var(--br-amber-soft) !important;
+  border: 2px solid var(--br-amber) !important;
+  border-left-width: 5px !important;
+  color: var(--text) !important;
+  border-radius: 14px !important;
+  padding: 11px 14px !important;
+}
+
+.pill-note {
+  background: var(--br-purple-soft) !important;
+  border: 2px solid var(--br-purple) !important;
+  color: var(--text) !important;
+  border-radius: 14px !important;
+  padding: 11px 14px !important;
+}
+
+.pill-soft {
+  background: var(--surface) !important;
+  border: 1.5px solid var(--line) !important;
+  color: var(--muted) !important;
+  font-weight: 700 !important;
+}
+
+.pill-ok {
+  background: var(--br-green-soft) !important;
+  border: 1.5px solid var(--br-green) !important;
+  color: var(--br-green-ink) !important;
+  font-weight: 800 !important;
+}
+
+/* Lesson Step Navigation Pills — single swipeable row on mobile */
+.br-step-pills {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  max-width: 100%;
+  gap: 6px;
+  padding-bottom: 4px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.br-step-pills::-webkit-scrollbar {
+  display: none;
+}
+
+@media (min-width: 720px) {
+  .br-step-pills {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}
+
+.br-step-pill {
+  flex-shrink: 0;
+  white-space: nowrap;
+  min-height: 31px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 2px solid var(--line);
+  background: var(--panel);
+  color: var(--muted);
+  box-shadow: 0 2px 0 var(--lip);
+}
+
+.br-step-pill.is-done {
+  border-color: var(--br-green);
+  color: var(--br-green-ink);
+  background: var(--br-green-soft);
+}
+
+.br-step-pill.is-active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #FFFFFF;
+  box-shadow: 0 2px 0 var(--accent-lip);
+}
+
+/* Mini-step switcher inside labs */
+.br-mini-steps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.br-mini-step {
+  min-height: 32px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 2px solid var(--line);
+  background: var(--bg-soft);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  box-shadow: none;
+}
+
+.br-mini-step.is-active {
+  background: var(--br-black);
+  border-color: var(--br-black-lip);
+  color: var(--bg);
+}
+
+/* Tactile Math Keypad */
+.math-keypad {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  gap: 7px;
+  padding: 10px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 2px solid var(--line);
+}
+
+.math-key {
+  min-height: 44px;
+  padding: 4px 6px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 700;
+  background: var(--panel);
+  border: 2px solid var(--line-strong);
+  box-shadow: 0 3px 0 var(--lip);
+}
+
+.math-preview-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--bg-soft);
+  border: 2px solid var(--line);
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.cas-step-item {
+  padding: 10px 12px;
+  border-radius: 13px;
+  border: 2px solid var(--line);
+  background: var(--panel);
+}
+
+.cas-step-item.is-ok {
+  border-color: var(--br-green);
+  background: var(--br-green-soft);
+}
+
+.cas-step-item.is-err {
+  border-color: var(--br-coral);
+  background: var(--br-coral-soft);
+}
+
+.cas-step-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Physics Lab Guide harmonized with Brilliant */
+.lg-card {
+  background: var(--panel) !important;
+  border: 2px solid var(--line) !important;
+  border-radius: 20px !important;
+  box-shadow: 0 4px 0 var(--lip) !important;
+}
+
+.lg-verdict.ok {
+  background: var(--br-green-soft) !important;
+  border: 2px solid var(--br-green) !important;
+  color: var(--br-green-ink) !important;
+}
+
+.lg-verdict.miss {
+  background: var(--br-coral-soft) !important;
+  border: 2px solid var(--br-coral) !important;
+  color: var(--br-coral-ink) !important;
+}
+
+/* Animated color-coded equation legend rows */
+.br-legend-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
+
+.br-legend-item {
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: var(--bg-soft);
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.br-balance-beam {
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transform-origin: 170px 92px;
+}
+
+.br-tile-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  box-shadow: 0 2px 0 var(--lip);
+}
+
+/* Animations */
+@keyframes br-pop {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.br-step-anim {
+  animation: br-pop 0.16s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .br-feedback-sheet,
+  .br-step-anim,
+  .br-balance-beam {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Tight 320px safety rules across both subjects */
+@media (max-width: 380px) {
+  .br-step-card { padding: 12px; }
+  .br-choices { grid-template-columns: 1fr; }
+  .br-choice { min-height: 46px; font-size: 13.5px; }
+  .br-canvas { padding: 8px; }
+  .math-keypad { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; padding: 7px; }
+  .subtabs a, .subtabs button { padding: 6px 9px; font-size: 12.5px; }
+  .br-formula-box, .formula-card { padding: 10px 11px !important; }
+}
+
+/* Big Fluency KaTeX prompt */
+.br-fluency-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 112px;
+  padding: 20px 14px;
+  background: var(--bg-soft);
+  border: 2px solid var(--line);
+  border-radius: 18px;
+  font-size: clamp(24px, 5vw, 38px);
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+/* Geometry visual handle hover pulse */
+.br-geo-handle {
+  cursor: grab;
+  transition: r 0.12s ease;
+}
+.br-geo-handle:active { cursor: grabbing; }
+
+/* Proof SVG container */
+.br-proof-diagram {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* Knowledge Map node styling in Brilliant colors */
+.star-node {
+  border: 2px solid var(--line-strong) !important;
+  border-radius: 14px !important;
+  background: var(--panel) !important;
+  color: var(--text) !important;
+  box-shadow: 0 3px 0 var(--lip) !important;
+  font-weight: 700 !important;
+}
+.star-node.is-mastered {
+  border-color: var(--br-green) !important;
+  background: var(--br-green-soft) !important;
+  color: var(--br-green-ink) !important;
+  box-shadow: 0 3px 0 var(--br-green-lip) !important;
+}
+.star-node.is-focus {
+  border-color: var(--accent) !important;
+  background: var(--accent) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 3px 0 var(--accent-lip) !important;
+}
+
+/* Clean sticky step footer for lesson flow */
+.br-lesson-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+}
+
+/* Compact mode toggle inside MathLearn */
+.br-view-toggle {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+}
+.br-view-toggle button {
+  min-height: 28px;
+  padding: 3px 10px;
+  font-size: 12px;
+  border-radius: 999px;
+  border: 0 !important;
+  box-shadow: none !important;
+  background: transparent;
+  color: var(--muted);
+}
+.br-view-toggle button.is-active {
+  background: var(--panel) !important;
+  color: var(--text) !important;
+  box-shadow: 0 1px 0 var(--lip) !important;
+}
+
+/* Horizontal-scroll protection for tables inside lessons/audit/exam */
+.br-scroll-x {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Bottom/Inline subtle hint reveal */
+.hint-card {
+  background: var(--br-amber-soft) !important;
+  border: 2px solid var(--br-amber) !important;
+  border-radius: 14px !important;
+  padding: 10px 14px !important;
+}
+
+/* Reference sheet neat 2-col cards */
+.br-ref-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+.br-ref-card {
+  padding: 12px;
+  border-radius: 14px;
+  border: 2px solid var(--line);
+  background: var(--bg-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Quick fix: keep footer / main within viewport on 320px */
+main, .stack, .reading, .narrow, .cozy-card, .br-step-card, .br-canvas {
+  min-width: 0;
+}

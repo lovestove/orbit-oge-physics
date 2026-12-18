@@ -19,7 +19,9 @@ import {
   scoreShort,
 } from "./examSpec";
 import { type Question, labQuestion, paper } from "./examPaper";
+import { notifyExtrasChanged } from "./store";
 import "./exam.css";
+import { MathText } from "./core/MathText";
 
 type Spec = typeof examSpec;
 type Props = {
@@ -435,7 +437,7 @@ function Solution({
           Эталон · {q.key.replace(".", ",")} {q.unit}
         </b>
         <Diagram q={q} />
-        <p>{q.solution}</p>
+        <p><MathText text={q.solution} /></p>
       </div>
       {comparison && <p>{comparison}</p>}
       {n === 17 &&
@@ -509,6 +511,7 @@ function Lab({ back, spec }: { back: () => void; spec: Spec }) {
     ];
     try {
       localStorage.setItem(journalKey, JSON.stringify(next));
+      notifyExtrasChanged();
       setNotes(next);
       setAnswers(fields(17).map(() => ""));
       setReal("");
@@ -912,6 +915,7 @@ export function Exam({ onFinish, results, spec, initialView }: Props) {
     setDraft(x);
     try {
       localStorage.setItem(draftKey, JSON.stringify(x));
+      notifyExtrasChanged();
       setMessage("");
     } catch {
       setMessage(

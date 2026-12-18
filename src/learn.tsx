@@ -23,6 +23,8 @@ import { errors, rank, skills, unresolved, calendar, type Entry, type Draft } fr
 import { check, identity } from './answer'
 import type { Topic } from './types'
 import { Lab } from './Lab'
+import { Math as MathTex, MathText, MathFormula } from './core/MathText'
+import { formulaToLatex } from './core/katex'
 import { WorldMap } from './WorldMap'
 import { Ori } from './Ori'
 import { RegionBadgeArt } from './WorldItems'
@@ -222,8 +224,10 @@ export function Learn({ topic: t }: { topic: Topic }) {
 
         <div className="formula-stage">
           <small style={{ textTransform: 'uppercase', letterSpacing: '0.07em', fontWeight: 700 }}>Главное соотношение</small>
-          <div className="formula">{t.formula}</div>
-          <p style={{ margin: 0, color: 'var(--muted)', maxWidth: '60ch', marginInline: 'auto' }}>{t.math}</p>
+          <div className="formula katex-scroll" style={{ padding: '6px 0' }}>
+            <MathTex tex={formulaToLatex(t.formula)} display />
+          </div>
+          <p style={{ margin: 0, color: 'var(--muted)', maxWidth: '60ch', marginInline: 'auto' }}><MathText text={t.math} /></p>
           {t.id === 'ohm' && <FormulaCheck formula={t.formula} />}
         </div>
       </section>
@@ -253,7 +257,7 @@ export function Learn({ topic: t }: { topic: Topic }) {
           {t.example.split('\n\n').map((ex, i) => (
             <div key={i} className="example-block">
               <span className="example-num">Пример {i + 1} · {ex.split('\n')[0]}</span>
-              <p>{ex.split('\n').slice(1).join('\n')}</p>
+              <p><MathText text={ex.split('\n').slice(1).join('\n')} /></p>
             </div>
           ))}
         </div>
@@ -369,7 +373,7 @@ export function Solve() {
               <button className="primary" onClick={() => update({ value: 'открыто' })}>Сравнить с ответом</button>
             ) : (
               <>
-                <div className="formula-card">{card[1]}</div>
+                <MathFormula raw={card[1]} />
                 {!c && (
                   <div className="flex">
                     <button onClick={() => mark(false, 'Формула')}>Нужно повторить</button>
@@ -381,7 +385,7 @@ export function Solve() {
           </>
         ) : (
           <>
-            <p className="solve-prompt">{q.text}</p>
+            <p className="solve-prompt"><MathText text={q.text} /></p>
             {q.illustration && <div className="solveArt" dangerouslySetInnerHTML={{ __html: q.illustration }} />}
             <form className="stack" onSubmit={e => {
               e.preventDefault(); if (c) return
@@ -410,7 +414,7 @@ export function Solve() {
               )}
             </form>
             {!c && q.hints.slice(0, d.hints).map((h, i) => (
-              <div key={i} className="hint-card"><b className="accent">{i + 1}. {hintNames[i]}</b><p style={{ margin: '4px 0 0' }}>{h}</p></div>
+              <div key={i} className="hint-card"><b className="accent">{i + 1}. {hintNames[i]}</b><p style={{ margin: '4px 0 0' }}><MathText text={h} /></p></div>
             ))}
           </>
         )}
@@ -438,7 +442,7 @@ export function Solve() {
                   <p style={{ margin: 0 }}>{errors[c.error || 'Неясно']}</p>
                 </>
               )}
-              <ol className="solve-steps">{q.steps.map((v, i) => <li key={i}>{v}</li>)}</ol>
+              <ol className="solve-steps">{q.steps.map((v, i) => <li key={i}><MathText text={v} /></li>)}</ol>
               <small>{q.source} · {q.criteria}</small>
             </>
           )}
@@ -629,7 +633,7 @@ export function Browse({ page }: { page: keyof typeof labels }) {
                     <div>
                       {t.title}
                       {page === 'formulas' ? (
-                        <div className="formula">{t.formula}</div>
+                        <div className="formula katex-scroll"><MathTex tex={formulaToLatex(t.formula)} /></div>
                       ) : (
                         <sub>{t.section} · № {t.numbers.join(', ')} · {page === 'route' ? reason : s.count ? (s.mastered ? 'Освоено' : s.due ? 'Пора повторить' : 'В работе') : 'Новая тема'}</sub>
                       )}

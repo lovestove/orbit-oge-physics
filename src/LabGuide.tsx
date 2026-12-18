@@ -6,6 +6,8 @@ import { observations } from './observations'
 import { stories } from './labStories'
 import { Chart, snap } from './Lab'
 import './labguide.css'
+import { Math as MathTex } from './core/MathText'
+import { formulaToLatex } from './core/katex'
 
 const STEPS = ['Загадка', 'Потрогай', 'Закономерность', 'Проверь себя']
 const kinds = ['Последовательно', 'Параллельно']
@@ -282,7 +284,7 @@ export function LabGuide({ lab, onRecord, onNext }: { lab: Model; onRecord: (id:
             <small>График: по горизонтали — {X}, по вертикали — {Y}. Нажми или потяни по графику.</small>
             <Chart l={lab} v={v} set={set} />
           </div>
-          <div className="lg-formula"><span>Формула</span><strong>{lab.formula}</strong><small>{resultText(lab, y)} при текущих значениях</small></div>
+          <div className="lg-formula"><span>Формула</span><strong className="katex-scroll"><MathTex tex={formulaToLatex(lab.formula)} htmlOnly /></strong><small>{resultText(lab, y)} при текущих значениях</small></div>
           <details className="lg-more"><summary>Почему так? (подробнее)</summary><p>{observations[lab.id]}</p><small>{lab.limits}</small></details>
         </section>
       )}
@@ -303,7 +305,7 @@ export function LabGuide({ lab, onRecord, onNext }: { lab: Model; onRecord: (id:
                 <button type="button" className="primary" onClick={check} disabled={!answer.trim()}>Проверить</button>
               </div>
               {!hint && verdict !== 'ok' && <button type="button" className="lg-link" onClick={() => setHint(true)}><Lightbulb size={14} /> Нужна подсказка</button>}
-              {hint && <p className="lg-hintbox">Формула: <b>{lab.formula}</b>. Можешь вернуться на шаг 2 и поставить те же значения ручками — установка посчитает сама.</p>}
+              {hint && <p className="lg-hintbox">Формула: <b><MathTex tex={formulaToLatex(lab.formula)} htmlOnly /></b>. Можешь вернуться на шаг 2 и поставить те же значения ручками — установка посчитает сама.</p>}
               {verdict === 'ok' && <div className="lg-verdict ok" role="status"><Check size={18} /><div><strong>Верно!</strong><p>{resultText(lab, q.y)}</p></div></div>}
               {verdict === 'bad' && <div className="lg-verdict miss" role="status"><XIcon size={18} /><div><strong>Пока не сходится</strong><p>Загляни в подсказку или проверь единицы измерения. Попробуй ещё раз — ничего не потеряно.</p></div></div>}
               <div className="lg-actions-end">

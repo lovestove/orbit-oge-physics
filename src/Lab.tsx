@@ -19,6 +19,8 @@ import { Diagram, fmt } from "./LabDrawing";
 import { observations } from "./observations";
 import "./lab.css";
 import { LabGuide } from "./LabGuide";
+import { Math as MathTex } from "./core/MathText";
+import { formulaToLatex } from "./core/katex";
 export { labs };
 interface Props {
   id: string;
@@ -122,7 +124,7 @@ export function Lab({ id, onSelect, onRecord, embedded }: Props) {
                     }}
                   >
                     <strong>{l.title}</strong>
-                    <span>{l.formula}</span>
+                    <span className="katex-scroll"><MathTex tex={formulaToLatex(l.formula)} htmlOnly /></span>
                   </button>
                 ))}
               </div>
@@ -308,7 +310,7 @@ function Bench({ lab, onRecord }: { lab: Model; onRecord: Props["onRecord"] }) {
           </dialog>
           {l.id === "network" && <Readings v={v} />}
           <div className="lab-equation">
-            <span>{l.formula}</span>
+            <span className="katex-scroll"><MathTex tex={formulaToLatex(l.formula)} htmlOnly /></span>
             <strong>{result}</strong>
           </div>
           <div className="lab-chart-wrap">

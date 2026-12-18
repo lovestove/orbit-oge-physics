@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
 import { Check, AlertTriangle, HelpCircle, Undo2, Plus, Trash2, Keyboard, Sparkles } from 'lucide-react'
 import { verifyStep, type StepCheckResult } from '../cas'
+import { Math } from '../../../core/MathText'
+import { normalizeFormulaToLatex } from '../../../core/katex'
 
 interface MathEditorProps {
   value: string
@@ -15,40 +17,34 @@ interface MathEditorProps {
   ariaLabel?: string
 }
 
-const KEYS: { label: string; insert: string; cursorBack?: number; title: string }[] = [
-  { label: 'a/b', insert: '()/()', cursorBack: 4, title: 'Обыкновенная дробь' },
-  { label: 'x²', insert: '^2', title: 'В квадрате' },
-  { label: 'xⁿ', insert: '^', title: 'Степень' },
-  { label: '√', insert: '√()', cursorBack: 1, title: 'Квадратный корень' },
-  { label: '( )', insert: '()', cursorBack: 1, title: 'Скобки' },
-  { label: '|x|', insert: '||', cursorBack: 1, title: 'Модуль' },
-  { label: 'x', insert: 'x', title: 'Переменная x' },
-  { label: 'y', insert: 'y', title: 'Переменная y' },
-  { label: '=', insert: ' = ', title: 'Равно' },
-  { label: '≤', insert: ' ≤ ', title: 'Меньше или равно' },
-  { label: '≥', insert: ' ≥ ', title: 'Больше или равно' },
-  { label: '−', insert: '-', title: 'Минус' },
-  { label: '·', insert: '*', title: 'Умножить' },
-  { label: ',', insert: ',', title: 'Десятичная запятая' },
-  { label: ';', insert: '; ', title: 'Разделитель корней или интервала' },
-  { label: '∞', insert: '∞', title: 'Бесконечность' }
+const KEYS: { tex: string; insert: string; cursorBack?: number; title: string }[] = [
+  { tex: '\\tfrac{a}{b}', insert: '()/()', cursorBack: 4, title: 'Обыкновенная дробь' },
+  { tex: 'x^2', insert: '^2', title: 'В квадрате' },
+  { tex: 'x^n', insert: '^', title: 'Степень' },
+  { tex: '\\sqrt{\\square}', insert: '√()', cursorBack: 1, title: 'Квадратный корень' },
+  { tex: '(\\ )', insert: '()', cursorBack: 1, title: 'Скобки' },
+  { tex: '|x|', insert: '||', cursorBack: 1, title: 'Модуль' },
+  { tex: 'x', insert: 'x', title: 'Переменная x' },
+  { tex: 'y', insert: 'y', title: 'Переменная y' },
+  { tex: '=', insert: ' = ', title: 'Равно' },
+  { tex: '\\le', insert: ' ≤ ', title: 'Меньше или равно' },
+  { tex: '\\ge', insert: ' ≥ ', title: 'Больше или равно' },
+  { tex: '-', insert: '-', title: 'Минус' },
+  { tex: '\\cdot', insert: '*', title: 'Умножить' },
+  { tex: ',', insert: ',', title: 'Десятичная запятая' },
+  { tex: ';', insert: '; ', title: 'Разделитель корней или интервала' },
+  { tex: '\\infty', insert: '∞', title: 'Бесконечность' }
 ]
 
-/** Красивый легковесный математический предпросмотр без внешних зависимостей */
+/** Красивый живой предпросмотр через локальный KaTeX (никогда не падает при неполном вводе). */
 export function MathPretty({ expr }: { expr: string }) {
   if (!expr.trim()) return null
-  const formatted = expr
-    .replaceAll('*', ' · ')
-    .replaceAll('<=', '≤')
-    .replaceAll('>=', '≥')
-    .replaceAll('!=', '≠')
-    .replaceAll('inf', '∞')
-    .replaceAll('sqrt', '√')
-    .replace(/\^2\b/g, '²')
-    .replace(/\^3\b/g, '³')
-    .replace(/\s+/g, ' ')
-    .trim()
-  return <span className="math-pretty">{formatted}</span>
+  const tex = normalizeFormulaToLatex(expr)
+  return (
+    <span className="math-pretty">
+      <Math tex={tex} />
+    </span>
+  )
 }
 
 export function MathEditor({
@@ -160,7 +156,7 @@ export function MathEditor({
 
       {value.trim() && (
         <div className="math-preview-bar">
-          <small className="muted">Запись:</small>
+          <span className="br-badge is-blue" style={{ padding: '2px 8px', fontSize: 11 }}>KaTeX</span>
           <MathPretty expr={value} />
         </div>
       )}
@@ -169,79 +165,84 @@ export function MathEditor({
         <div className="math-keypad" role="group" aria-label="Математическая клавиатура">
           {KEYS.map(k => (
             <button
-              key={k.label}
+              key={k.title}
               type="button"
               className="math-key"
               title={k.title}
+              aria-label={k.title}
               onClick={() => insertToken(k.insert, k.cursorBack)}
             >
-              {k.label}
+              <Math tex={k.tex} />
             </button>
           ))}
         </div>
       )}
 
       {initialExpression && onStepsChange && !readOnly && (
-        <details className="cas-steps-box" open={steps.length > 0}>
-          <summary className="row" style={{ cursor: 'pointer', listStyle: 'none', alignItems: 'center' }}>
-            <small style={{ fontWeight: 700, color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <Sparkles size={14} /> Пошаговая проверка решения (черновик)
-            </small>
+        <div className="br-step-card" style={{ gap: 10, padding: 14 }}>
+          <div className="row">
+            <span className="br-badge is-purple">
+              <Sparkles size={13} /> Пошаговая проверка решения (CAS без ИИ)
+            </span>
             <small className="muted">Исходно: <MathPretty expr={initialExpression} /></small>
-          </summary>
-
-          <div className="stack" style={{ gap: 8, marginTop: 10 }}>
-            {steps.length > 0 && (
-              <div className="cas-step-list stack" style={{ gap: 6 }}>
-                {steps.map((st, idx) => {
-                  const fb = stepFeedback[idx]
-                  return (
-                    <div key={idx} className={`cas-step-item ${fb?.ok ? 'is-ok' : fb?.status === 'error' ? 'is-err' : ''}`}>
-                      <div className="row" style={{ gap: 8 }}>
-                        <div className="flex" style={{ gap: 6 }}>
-                          <span className="cas-step-num">{idx + 1}</span>
-                          <MathPretty expr={st} />
-                        </div>
-                        <button type="button" className="icon-mini" aria-label="Удалить шаг" onClick={() => removeStep(idx)}>
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                      {fb && (
-                        <div className="cas-step-fb">
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 600 }}>
-                            {fb.ok ? <Check size={14} /> : fb.status === 'unsupported' ? <HelpCircle size={14} /> : <AlertTriangle size={14} />}
-                            {fb.errorCategory ? `[${fb.errorCategory}] ` : ''}{fb.message}
-                          </span>
-                          {fb.guidingQuestion && <small style={{ display: 'block', marginTop: 2 }}>{fb.guidingQuestion}</small>}
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-
-            <div className="flex" style={{ gap: 8 }}>
-              <input
-                aria-label="Следующий шаг преобразования"
-                placeholder="Запиши промежуточный шаг, например: 3x + 6 = 15"
-                value={stepDraft}
-                style={{ flex: 1 }}
-                onFocus={() => setActiveTarget('step')}
-                onChange={e => setStepDraft(e.target.value)}
-                onKeyDown={e => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    addAndCheckStep()
-                  }
-                }}
-              />
-              <button type="button" onClick={addAndCheckStep} disabled={!stepDraft.trim()}>
-                <Plus size={15} /> Проверить шаг
-              </button>
-            </div>
           </div>
-        </details>
+
+          {steps.length > 0 && (
+            <div className="cas-step-list stack" style={{ gap: 7 }}>
+              {steps.map((st, idx) => {
+                const fb = stepFeedback[idx]
+                return (
+                  <div key={idx} className={`cas-step-item ${fb?.ok ? 'is-ok' : fb?.status === 'error' ? 'is-err' : ''}`}>
+                    <div className="row" style={{ gap: 8 }}>
+                      <div className="flex" style={{ gap: 8, alignItems: 'center' }}>
+                        <span className="cas-step-num">{idx + 1}</span>
+                        <MathPretty expr={st} />
+                      </div>
+                      <button type="button" className="icon-mini" aria-label="Удалить шаг" onClick={() => removeStep(idx)}>
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                    {fb && (
+                      <div className="cas-step-fb" style={{ marginTop: 6 }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 700, fontSize: 13 }}>
+                          {fb.ok ? <Check size={14} /> : fb.status === 'unsupported' ? <HelpCircle size={14} /> : <AlertTriangle size={14} />}
+                          {fb.errorCategory ? `[${fb.errorCategory}] ` : ''}{fb.message}
+                        </span>
+                        {fb.guidingQuestion && <small style={{ display: 'block', marginTop: 3 }}>{fb.guidingQuestion}</small>}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
+          <div className="flex" style={{ gap: 8 }}>
+            <input
+              aria-label="Следующий шаг преобразования"
+              placeholder="Запиши шаг, например: 3x + 6 = 15"
+              value={stepDraft}
+              style={{ flex: 1 }}
+              onFocus={() => setActiveTarget('step')}
+              onChange={e => setStepDraft(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  addAndCheckStep()
+                }
+              }}
+            />
+            <button type="button" className="br-btn-blue" onClick={addAndCheckStep} disabled={!stepDraft.trim()}>
+              <Plus size={15} /> Проверить шаг
+            </button>
+          </div>
+          {stepDraft.trim() && (
+            <div className="math-preview-bar">
+              <small className="muted">Предпросмотр шага:</small>
+              <MathPretty expr={stepDraft} />
+            </div>
+          )}
+        </div>
       )}
     </div>
   )

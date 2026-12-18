@@ -4,6 +4,8 @@ import { mathExamSpec, mathMarkFromScores } from '../examSpec'
 import { mathPaper, filterExamQuestions, gradePart1Answer, MATH_EXAM_VARIANTS, type MathExamQuestion } from '../examPaper'
 import type { MathExamResult } from '../types'
 import { calendar } from '../../../model'
+import { notifyExtrasChanged } from '../../../store'
+import { MathText } from '../../../core/MathText'
 
 const DRAFT_KEY = 'orbit.math.exam.v1'
 
@@ -60,9 +62,9 @@ export function MathExam({
 
   useEffect(() => {
     if (draft) {
-      try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)) } catch {}
+      try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); notifyExtrasChanged() } catch {}
     } else {
-      try { localStorage.removeItem(DRAFT_KEY) } catch {}
+      try { localStorage.removeItem(DRAFT_KEY); notifyExtrasChanged() } catch {}
     }
   }, [draft])
 
@@ -183,8 +185,8 @@ export function MathExam({
           return (
             <section key={k} className="cozy-card stack" style={{ gap: 8 }}>
               <small className="muted">Вариант {v} · № {q.n}</small>
-              {q.storyIntro && <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>{q.storyIntro}</p>}
-              <p style={{ margin: 0 }}>{q.prompt}</p>
+              {q.storyIntro && <p className="muted" style={{ margin: 0, fontSize: 13.5 }}><MathText text={q.storyIntro} /></p>}
+              <p style={{ margin: 0 }}><MathText text={q.prompt} /></p>
               {q.part === 1 ? (
                 <div className="flex">
                   <input
@@ -207,7 +209,7 @@ export function MathExam({
                     </strong>
                   )}
                   <small><b>Ответ:</b> {q.key}</small>
-                  <small>{q.solution}</small>
+                  <small><MathText text={q.solution} /></small>
                 </div>
               )}
             </section>
@@ -309,9 +311,9 @@ export function MathExam({
                       <span><b>№ {q.n}</b> ({q.isGeometry ? 'Геометрия' : q.block})</span>
                       <span className={pts === q.max ? 'pill-ok' : 'pill-soft'}>{pts} / {q.max}</span>
                     </summary>
-                    <p style={{ margin: '8px 0 4px' }}>{q.prompt}</p>
-                    <small><b>Твой ответ:</b> {draft.answers[q.n] || '—'} · <b>Эталон:</b> {q.key}</small>
-                    <p className="muted" style={{ margin: '6px 0 0', fontSize: 13.5 }}>{q.solution}</p>
+                    <p style={{ margin: '8px 0 4px' }}><MathText text={q.prompt} /></p>
+                    <small><b>Твой ответ:</b> {draft.answers[q.n] || '—'} · <b>Эталон:</b> <MathText text={q.key} /></small>
+                    <p className="muted" style={{ margin: '6px 0 0', fontSize: 13.5 }}><MathText text={q.solution} /></p>
                   </details>
                 )
               })}
@@ -384,8 +386,8 @@ export function MathExam({
               </button>
             </div>
 
-            {cur.storyIntro && <p className="muted" style={{ margin: 0, padding: 10, background: 'var(--surface)', borderRadius: 10 }}>{cur.storyIntro}</p>}
-            <p style={{ margin: 0, fontSize: 16 }}>{cur.prompt}</p>
+            {cur.storyIntro && <p className="muted" style={{ margin: 0, padding: 10, background: 'var(--surface)', borderRadius: 10 }}><MathText text={cur.storyIntro} /></p>}
+            <p style={{ margin: 0, fontSize: 16 }}><MathText text={cur.prompt} /></p>
 
             {cur.part === 1 ? (
               <label>
@@ -434,9 +436,9 @@ export function MathExam({
             {qs.filter(q => q.part === 2).map(q => (
               <div key={q.n} className="cozy-card stack" style={{ gap: 8, background: 'var(--surface)' }}>
                 <strong>№ {q.n} ({q.isGeometry ? 'Геометрия' : q.block})</strong>
-                <p style={{ margin: 0, fontSize: 14 }}>{q.prompt}</p>
+                <p style={{ margin: 0, fontSize: 14 }}><MathText text={q.prompt} /></p>
                 <small><b>Твоё решение:</b> {draft.answers[q.n] || 'Пусто (0 баллов)'}</small>
-                <small><b>Эталонный разбор:</b> {q.solution}</small>
+                <small><b>Эталонный разбор:</b> <MathText text={q.solution} /></small>
                 <div className="flex">
                   {[0, 1, 2].map(pts => (
                     <button
@@ -540,22 +542,30 @@ export function MathExam({
 
 function ReferenceSheetPanel({ onClose }: { onClose: () => void }) {
   return (
-    <section className="cozy-card stack" style={{ gap: 10, borderColor: 'var(--cyan)' }}>
+    <section className="br-step-card" style={{ borderColor: 'var(--br-blue)', gap: 12 }}>
       <div className="row">
         <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <BookOpen size={16} color="var(--cyan)" /> Официальные справочные материалы ФИПИ ОГЭ-2027 (разрешены на экзамене)
+          <BookOpen size={16} color="var(--br-blue)" /> Официальные справочные материалы ФИПИ ОГЭ-2027 (разрешены на экзамене)
         </strong>
         <button type="button" onClick={onClose}>Закрыть</button>
       </div>
-      {mathExamSpec.referenceSheet.map(sec => (
-        <div key={sec.section} className="stack" style={{ gap: 4 }}>
-          <strong style={{ fontSize: 13.5, color: 'var(--accent)' }}>{sec.section}</strong>
-          {sec.items.map((line, i) => <small key={i} style={{ fontFamily: 'monospace' }}>• {line}</small>)}
-        </div>
-      ))}
-      <small className="muted" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-        <AlertTriangle size={14} /> Калькулятор на ОГЭ по математике запрещён!
-      </small>
+      <div className="br-ref-grid">
+        {mathExamSpec.referenceSheet.map(sec => (
+          <div key={sec.section} className="br-ref-card">
+            <span className="br-badge is-blue">{sec.section}</span>
+            <div className="stack" style={{ gap: 6 }}>
+              {sec.items.map((line, i) => (
+                <div key={i} className="katex-scroll" style={{ fontSize: 13.5, lineHeight: 1.5 }}>
+                  <MathText text={line} />
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="trap-note" style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+        <AlertTriangle size={15} /> Калькулятор на ОГЭ по математике запрещён!
+      </div>
     </section>
   )
 }

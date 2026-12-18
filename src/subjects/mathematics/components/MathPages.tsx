@@ -37,6 +37,10 @@ import { playCorrect, playGentle, playTap } from '../../../sound'
 import { calendar } from '../../../model'
 import { getLinksForMathTopic } from '../../../core/crossSubject'
 import { mathExamSpec } from '../examSpec'
+import { Math as MathTex, MathText, MathFormula } from '../../../core/MathText'
+import { formulaToLatex } from '../../../core/katex'
+import { BrilliantFeedbackBanner, BrilliantProgressBar, BrilliantStepCard } from '../../../core/BrilliantUI'
+import { getFormulaAnatomy } from '../formulaAnatomy'
 
 const HINT_NAMES = [
   'Что известно',
@@ -118,6 +122,16 @@ function scaffoldMatches(input: string, target: string): boolean {
   return false
 }
 
+const LESSON_STEPS = [
+  { id: 'idea', label: 'Идея' },
+  { id: 'lab', label: 'Интерактив' },
+  { id: 'why', label: 'Почему это работает' },
+  { id: 'examples', label: 'Примеры' },
+  { id: 'scaffold', label: 'Пробный шаг с подсказкой' },
+  { id: 'exam', label: 'ОГЭ и ловушки' },
+  { id: 'deep', label: 'Глубже' }
+] as const
+
 export function MathLearn({ topic }: { topic: MathTopic }) {
   useData()
   const m = getMath()
@@ -126,7 +140,11 @@ export function MathLearn({ topic }: { topic: MathTopic }) {
   const [scafInput, setScafInput] = useState('')
   const [scafState, setScafState] = useState<'idle' | 'ok' | 'err'>('idle')
   const [method, setMethod] = useState('Текст')
+  const [stepIdx, setStepIdx] = useState(0)
+  const [showAll, setShowAll] = useState(false)
+  const [revealedSteps, setRevealedSteps] = useState<Record<string, number>>({})
   const physicsLinks = getLinksForMathTopic(topic.id)
+  const chips = getFormulaAnatomy(topic.id)
 
   const begin = () => {
     emitGame({ id: `math-lesson:${topic.id}`, type: 'lesson_completed', topicId: `math:${topic.id}` })
@@ -139,114 +157,196 @@ export function MathLearn({ topic }: { topic: MathTopic }) {
     setScafState(scaffoldMatches(scafInput, topic.scaffold.answer) ? 'ok' : 'err')
   }
 
+  const goStep = (i: number) => {
+    setStepIdx(i)
+    if (i === 1) setMethod('Визуализация')
+  }
+
+  const visible = (i: number) => showAll || stepIdx === i
+
   return (
     <div className="reading stack">
-      <div className="row">
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
         <a href="#theory" className="back-link"><ArrowLeft size={16} /> Учебник · {topic.section}</a>
-        <a href={`#map/${topic.id}`} className="back-link"><Network size={15} /> Карта знаний</a>
+        <div className="flex" style={{ gap: 8 }}>
+          <div className="br-view-toggle" role="group" aria-label="Режим урока">
+            <button type="button" className={!showAll ? 'is-active' : ''} onClick={() => setShowAll(false)}>По шагам</button>
+            <button type="button" className={showAll ? 'is-active' : ''} onClick={() => setShowAll(true)}>Вся тема</button>
+          </div>
+          <a href={`#map/${topic.id}`} className="back-link"><Network size={15} /> Карта</a>
+        </div>
       </div>
 
-      <div className="lesson-hero">
-        <span className="pill-soft">
-          {topic.section} · № {topic.numbers.join(', ')} ОГЭ
-        </span>
-        <h1>{topic.title}</h1>
-      </div>
-
-      {/* Core essence only: short intuition + main rule */}
-      <section className="cozy-card stack" style={{ gap: 14 }}>
-        <p style={{ margin: 0, fontSize: 16, lineHeight: 1.55 }}>{topic.intuition}</p>
-        <div className="formula-card">{topic.formula}</div>
-        <p style={{ margin: 0, color: 'var(--muted)' }}>{topic.formal}</p>
-      </section>
-
-      <div className="flex" style={{ gap: 10 }}>
-        <button className="primary big-cta" onClick={begin}>Решить самостоятельно <ArrowRight size={18} /></button>
-        <button onClick={() => issueMath(topic.id, 1, 'fact')}>Повторить карточку</button>
-      </div>
-
-      {/* Calm progressive disclosure: open only what you want to read right now */}
-      <div className="stack" style={{ gap: 10 }}>
-        <details className="cozy-card" onToggle={e => { if (e.currentTarget.open) setMethod('Визуализация') }}>
-          <summary style={{ fontWeight: 700, cursor: 'pointer' }}>
-            <Eye size={16} style={{ verticalAlign: '-3px', marginRight: 6 }} />Потрогать интерактивную модель
-          </summary>
-          <div style={{ marginTop: 14 }}>
-            {topic.visualType === 'geometry' && <GeometryLab initial={(topic.visualId as GeometryTheoremId) || 'pythagoras'} embedded />}
-            {topic.visualType === 'functions' && <FunctionLab embedded />}
-            {topic.visualType === 'proof' && <ProofTrainer />}
-            {topic.visualType === 'visual' && <VisualMathLab initial={(topic.visualId as VisualModelId) || 'quadratic'} embedded />}
-          </div>
-        </details>
-
-        <details className="cozy-card">
-          <summary style={{ fontWeight: 700, cursor: 'pointer' }}>Почему это работает</summary>
-          <div className="stack" style={{ gap: 10, marginTop: 12 }}>
-            <p style={{ margin: 0 }}>{topic.proofWhy}</p>
-            <p style={{ margin: 0, color: 'var(--muted)' }}><strong>Зачем нужно:</strong> {topic.whyNeeded}</p>
-          </div>
-        </details>
-
-        <details className="cozy-card">
-          <summary style={{ fontWeight: 700, cursor: 'pointer' }}>Разобранные примеры ({topic.examples.length})</summary>
-          <div className="stack" style={{ gap: 12, marginTop: 12 }}>
-            {topic.examples.map((ex, idx) => (
-              <div key={idx} className="example-block stack" style={{ gap: 6 }}>
-                <b>{ex.title}: {ex.problem}</b>
-                <ol className="solve-steps" style={{ margin: 0 }}>
-                  {ex.steps.map((st, i) => <li key={i}>{st}</li>)}
-                </ol>
-                <small className="muted">Ответ: <b>{ex.answer}</b> · {ex.why}</small>
-              </div>
-            ))}
-          </div>
-        </details>
-
-        <details className="cozy-card">
-          <summary style={{ fontWeight: 700, cursor: 'pointer' }}>Пробный шаг с подсказкой</summary>
-          <div className="stack" style={{ gap: 10, marginTop: 12 }}>
-            <p style={{ margin: 0 }}><strong>{topic.scaffold.prompt}</strong></p>
-            <div className="stack" style={{ gap: 4 }}>
-              {topic.scaffold.givenSteps.map((st, i) => <small key={i} className="muted">{st}</small>)}
+      <div className="br-step-card" style={{ gap: 8, padding: '12px 14px' }}>
+        <div className="row" style={{ gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span className="br-badge is-blue" style={{ fontSize: 10.5, padding: '2px 8px' }}>
+            {topic.section} · № {topic.numbers.join(', ')} ОГЭ
+          </span>
+          <button type="button" className="primary" style={{ minHeight: 34, padding: '4px 12px', fontSize: 13 }} onClick={begin}>
+            Решить самостоятельно <ArrowRight size={14} />
+          </button>
+        </div>
+        <h1 style={{ margin: 0, fontSize: 'clamp(19px, 4vw, 26px)', lineHeight: 1.2 }}>{topic.title}</h1>
+        {!showAll && (
+          <>
+            <BrilliantProgressBar
+              current={stepIdx}
+              total={LESSON_STEPS.length}
+              label={`Шаг ${stepIdx + 1} из ${LESSON_STEPS.length}: ${LESSON_STEPS[stepIdx].label}`}
+            />
+            <div className="br-step-pills" role="tablist" aria-label="Шаги урока">
+              {LESSON_STEPS.map((st, i) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={stepIdx === i}
+                  className={`br-step-pill ${stepIdx === i ? 'is-active' : i < stepIdx ? 'is-done' : ''}`}
+                  onClick={() => goStep(i)}
+                >
+                  {i + 1}. {st.label}
+                </button>
+              ))}
             </div>
-            <form className="flex" onSubmit={checkScaffold}>
-              <input
-                aria-label={topic.scaffold.blankPrompt}
-                placeholder={topic.scaffold.blankPrompt}
-                value={scafInput}
-                style={{ flex: 1 }}
-                onChange={e => { setScafInput(e.target.value); setScafState('idle') }}
-              />
-              <button type="submit">Проверить шаг</button>
-            </form>
-            {scafState === 'ok' && <small className="ok" style={{ fontWeight: 700 }}><Check size={14} /> Верно! Можно переходить к задаче.</small>}
-            {scafState === 'err' && <small className="accent">Подсказка: {topic.scaffold.hint}</small>}
-          </div>
-        </details>
-
-        <details className="cozy-card">
-          <summary style={{ fontWeight: 700, cursor: 'pointer' }}>На ОГЭ, ловушки и связи</summary>
-          <div className="stack" style={{ gap: 10, marginTop: 12 }}>
-            <p style={{ margin: 0 }}>{topic.exam}</p>
-            <p className="trap-note" style={{ margin: 0 }}>{topic.trap}</p>
-            <p style={{ margin: 0, color: 'var(--muted)' }}>{topic.deep}</p>
-            {topic.prereq.length > 0 && (
-              <div className="flex">
-                <small className="muted">Полезно знать до:</small>
-                {topic.prereq.map(pid => (
-                  <a key={pid} className="topic-chip" href={`#lesson/${pid}`}>{findMathTopic(pid).title}</a>
-                ))}
-              </div>
-            )}
-            {physicsLinks.length > 0 && (
-              <div className="pill-note" style={{ margin: 0 }}>
-                <Link2 size={14} style={{ marginRight: 6 }} />
-                <strong>В физике:</strong> {physicsLinks.map(l => l.physicsLabel).join('; ')}
-              </div>
-            )}
-          </div>
-        </details>
+          </>
+        )}
       </div>
+
+      {visible(0) && (
+        <BrilliantStepCard badge="Шаг 1 · Зачем это и идея на пальцах" badgeTone="blue">
+          <div className="br-callout is-blue">
+            <strong>Зачем это в жизни:</strong> <MathText text={topic.whyNeeded} />
+          </div>
+          <div className="br-callout is-green">
+            <strong>Как это представить:</strong> <MathText text={topic.intuition} />
+          </div>
+          <MathFormula raw={topic.formula} chips={chips} />
+        </BrilliantStepCard>
+      )}
+
+      {visible(1) && (
+        <div className="stack br-step-anim" style={{ gap: 10 }}>
+          {topic.visualType === 'geometry' && <GeometryLab initial={(topic.visualId as GeometryTheoremId) || 'pythagoras'} embedded />}
+          {topic.visualType === 'functions' && <FunctionLab embedded />}
+          {topic.visualType === 'proof' && <ProofTrainer />}
+          {topic.visualType === 'visual' && <VisualMathLab initial={(topic.visualId as VisualModelId) || 'quadratic'} embedded />}
+        </div>
+      )}
+
+      {visible(2) && (
+        <BrilliantStepCard badge="Шаг 3 · Почему это работает" badgeTone="purple">
+          <MathFormula raw={topic.formula} chips={chips} />
+          <p style={{ margin: 0, fontSize: 15 }}><MathText text={topic.formal} /></p>
+          <div className="br-callout is-purple">
+            <strong>Почему это работает (обоснование):</strong> <MathText text={topic.proofWhy} />
+          </div>
+        </BrilliantStepCard>
+      )}
+
+      {visible(3) && (
+        <BrilliantStepCard badge="Шаг 4 · Разбор примера по шагам" badgeTone="blue">
+          {topic.examples.map((ex, idx) => {
+            const key = `${topic.id}-${idx}`
+            const shown = showAll ? ex.steps.length : (revealedSteps[key] ?? 1)
+            return (
+              <div key={idx} className="br-card stack" style={{ padding: 14, gap: 10 }}>
+                <strong style={{ fontSize: 15.5 }}>{ex.title}: <MathText text={ex.problem} /></strong>
+                <ol className="solve-steps" style={{ margin: 0 }}>
+                  {ex.steps.slice(0, shown).map((st, i) => (
+                    <li key={i} className="br-step-anim" style={{ padding: '4px 0' }}>
+                      <MathText text={st} />
+                    </li>
+                  ))}
+                </ol>
+                {!showAll && shown < ex.steps.length ? (
+                  <button type="button" className="br-btn-blue" style={{ alignSelf: 'start' }} onClick={() => setRevealedSteps(r => ({ ...r, [key]: shown + 1 }))}>
+                    Показать шаг {shown + 1} из {ex.steps.length}
+                  </button>
+                ) : (
+                  <div className="br-callout is-green">
+                    <b>Ответ:</b> <MathText text={ex.answer} /> · <span className="muted"><MathText text={ex.why} /></span>
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </BrilliantStepCard>
+      )}
+
+      {visible(4) && (
+        <BrilliantStepCard badge="Шаг 5 · Попробуй сам с опорой" badgeTone="green">
+          <p style={{ margin: 0, fontWeight: 700, fontSize: 15.5 }}><MathText text={topic.scaffold.prompt} /></p>
+          <div className="br-callout is-blue stack" style={{ gap: 4 }}>
+            {topic.scaffold.givenSteps.map((st, i) => <div key={i} style={{ fontSize: 14 }}><MathText text={st} /></div>)}
+          </div>
+          <form className="flex" onSubmit={checkScaffold}>
+            <input
+              aria-label={topic.scaffold.blankPrompt}
+              placeholder={topic.scaffold.blankPrompt}
+              value={scafInput}
+              style={{ flex: 1, minWidth: 130 }}
+              onChange={e => { setScafInput(e.target.value); setScafState('idle') }}
+            />
+            <button type="submit" className="primary">Проверить шаг</button>
+          </form>
+          {scafState === 'ok' && (
+            <BrilliantFeedbackBanner ok title="Верно! Можно переходить к задаче." summary="Шаг решён правильно — закрепи навык на самостоятельной задаче!" />
+          )}
+          {scafState === 'err' && (
+            <BrilliantFeedbackBanner ok={false} title="Почти! Посмотри подсказку" summary={topic.scaffold.hint} />
+          )}
+        </BrilliantStepCard>
+      )}
+
+      {visible(5) && (
+        <BrilliantStepCard badge={`Шаг 6 · На ОГЭ · № ${topic.numbers.join(', ')}`} badgeTone="amber">
+          <p style={{ margin: 0 }}><MathText text={topic.exam} /></p>
+          <div className="trap-note" style={{ margin: 0 }}>
+            <strong>Ловушка ОГЭ:</strong> <MathText text={topic.trap} />
+          </div>
+          {physicsLinks.length > 0 && (
+            <div className="br-callout is-purple">
+              <Link2 size={14} style={{ marginRight: 6 }} />
+              <strong>Связь с физикой в ORBIT:</strong> {physicsLinks.map(l => l.physicsLabel).join('; ')}
+            </div>
+          )}
+        </BrilliantStepCard>
+      )}
+
+      {visible(6) && (
+        <BrilliantStepCard badge="Шаг 7 · Космос, инженерия и углубление" badgeTone="purple">
+          <p style={{ margin: 0 }}><MathText text={topic.deep} /></p>
+          <div className="flex">
+            <button type="button" className="primary" onClick={begin}>Решить задачу по теме <ArrowRight size={16} /></button>
+            <button type="button" onClick={() => issueMath(topic.id, 1, 'fact')}>Повторить по карточке</button>
+          </div>
+        </BrilliantStepCard>
+      )}
+
+      {!showAll ? (
+        <div className="br-lesson-footer">
+          <button type="button" disabled={stepIdx === 0} onClick={() => goStep(Math.max(0, stepIdx - 1))}>
+            <ArrowLeft size={15} /> Назад
+          </button>
+          <div className="flex">
+            <button type="button" onClick={() => issueMath(topic.id, 1, 'fact')}>Карточка</button>
+            {stepIdx < LESSON_STEPS.length - 1 ? (
+              <button type="button" className="br-btn-dark" onClick={() => goStep(stepIdx + 1)}>
+                Дальше: {LESSON_STEPS[stepIdx + 1].label} <ArrowRight size={15} />
+              </button>
+            ) : (
+              <button type="button" className="primary" onClick={begin}>
+                К задаче <ArrowRight size={15} />
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="flex">
+          <button className="primary" onClick={begin}>Начать практику <ArrowRight size={18} /></button>
+          <button onClick={() => issueMath(topic.id, 1, 'fact')}>Повторить по карточке</button>
+        </div>
+      )}
     </div>
   )
 }
@@ -371,7 +471,7 @@ export function MathSolve() {
               <button className="primary" onClick={() => update({ value: 'открыто' })}>Сравнить с ответом</button>
             ) : (
               <>
-                <div className="formula-card">{card[1]}</div>
+                <MathFormula raw={card[1]} />
                 {!c && (
                   <div className="flex">
                     <button onClick={() => mark(false, 'Неправильная формула')}>Нужно повторить</button>
@@ -383,7 +483,7 @@ export function MathSolve() {
           </>
         ) : (
           <>
-            <p className="solve-prompt">{q.text}</p>
+            <p className="solve-prompt"><MathText text={q.text} /></p>
             {q.svg && <div className="solveArt" style={{ display: 'flex', justifyContent: 'center' }} dangerouslySetInnerHTML={{ __html: q.svg }} />}
             <form
               className="stack"
@@ -429,7 +529,7 @@ export function MathSolve() {
               )}
             </form>
             {!c && q.hints.slice(0, d.hints).map((h, i) => (
-              <div key={i} className="hint-card"><b className="accent">{i + 1}. {HINT_NAMES[i]}</b><p style={{ margin: '4px 0 0' }}>{h}</p></div>
+              <div key={i} className="hint-card"><b className="accent">{i + 1}. {HINT_NAMES[i]}</b><p style={{ margin: '4px 0 0' }}><MathText text={h} /></p></div>
             ))}
           </>
         )}
@@ -449,7 +549,7 @@ export function MathSolve() {
 
           {!fact && (
             <>
-              <div className="formula-card">Ответ: {q.answer}</div>
+              <div className="formula-card">Ответ: <MathText text={q.answer} /></div>
               {!c.ok && (
                 <>
                   <label>
@@ -475,7 +575,7 @@ export function MathSolve() {
                   )}
                 </>
               )}
-              <ol className="solve-steps">{q.steps.map((v, i) => <li key={i}>{v}</li>)}</ol>
+              <ol className="solve-steps">{q.steps.map((v, i) => <li key={i}><MathText text={v} /></li>)}</ol>
               <small>{q.source} · {q.criteria}</small>
             </>
           )}
@@ -637,7 +737,7 @@ export function MathBrowse({ page }: { page: keyof typeof LABELS }) {
               <div>
                 {t.title}
                 {page === 'formulas' ? (
-                  <div className="formula">{t.formula}</div>
+                  <div className="formula katex-scroll"><MathTex tex={formulaToLatex(t.formula)} /></div>
                 ) : (
                   <sub>
                     {t.section} · № {t.numbers.join(', ')} · {route ? reason : s.count ? `${s.diagnosis.label} (${Math.round(s.p * 100)}%)` : t.foundation ? 'Фундамент 5–8 кл.' : 'Новая тема'}
@@ -726,7 +826,7 @@ export function MathMapPage({ id }: { id?: string }) {
           <h2 style={{ margin: 0 }}>{t.title}</h2>
           <a className="btn primary" href={'#lesson/' + t.id}>Открыть урок →</a>
         </div>
-        <p style={{ margin: 0 }}>{t.intuition}</p>
+        <p style={{ margin: 0 }}><MathText text={t.intuition} /></p>
         <small>
           Диагноз модели: <b>{model[t.id].diagnosis.label}</b> · Попыток: {model[t.id].count} · Самостоятельно: {model[t.id].independent} · Перенос: {model[t.id].transfer}
         </small>
@@ -949,7 +1049,7 @@ export function MathAdminAudit() {
         Область контента отделена от личной статистики ученицы. Ниже — автоматический отчёт покрытия кодификатора ФИПИ ОГЭ-2027.
       </p>
 
-      <div className="cozy-card" style={{ overflowX: 'auto' }}>
+      <div className="br-scroll-x br-card" style={{ padding: 12 }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
           <thead>
             <tr>
@@ -989,12 +1089,12 @@ export function MathAdminAudit() {
         <div className="two-col">
           <div className="cozy-card" style={{ background: 'var(--surface)' }}>
             <strong>Тренировочный вариант:</strong>
-            <p style={{ margin: '6px 0' }}>{sample.text}</p>
+            <p style={{ margin: '6px 0' }}><MathText text={sample.text} /></p>
             <small>Ответ: <b>{sample.answer}</b> · Подсказок: {sample.hints.length}</small>
           </div>
           <div className="cozy-card" style={{ background: 'var(--surface)' }}>
             <strong>Контрольное семейство (Holdout):</strong>
-            <p style={{ margin: '6px 0' }}>{holdoutSample.text}</p>
+            <p style={{ margin: '6px 0' }}><MathText text={holdoutSample.text} /></p>
             <small>Ответ: <b>{holdoutSample.answer}</b> · Подсказок: {holdoutSample.hints.length}</small>
           </div>
         </div>

@@ -29,6 +29,8 @@ import '@fontsource-variable/onest'
 import '@fontsource-variable/manrope'
 import './style.css'
 import './yandex.css'
+import 'katex/dist/katex.min.css'
+import './brilliant.css'
 import {
   get,
   save,
@@ -41,8 +43,10 @@ import {
   getActiveSubject,
   getMath,
   saveMath,
-  switchSubject
+  switchSubject,
+  useVaultStatus
 } from './store'
+import { linkBackupFile, reconnectBackupFile } from './vault'
 import { topics, find, spec, contentWarning } from './content'
 import { calendar, day, rank, skills, unresolved } from './model'
 import { go, resume, start } from './actions'
@@ -340,7 +344,7 @@ function App() {
 }
 
 function Today() {
-  const state = useData(), { log, session: s, profile, setup } = state, now = Date.now()
+  const state = useData(), vault = useVaultStatus(), { log, session: s, profile, setup } = state, now = Date.now()
   const game = getGame()
   const math = getMath()
   const activeSubject = getActiveSubject()
@@ -700,6 +704,23 @@ function Today() {
           </div>
         </div>
       </details>
+
+      {/* Whisper-quiet PC auto-save line */}
+      <footer className="calm-save-line">
+        {vault.fileState === 'connected' ? (
+          <a href="#settings"><Check size={13} /> Сохраняется на ПК · {vault.fileName}</a>
+        ) : vault.fileState === 'needs_permission' ? (
+          <button type="button" onClick={() => void reconnectBackupFile()}>
+            Включить автосохранение в {vault.fileName}
+          </button>
+        ) : vault.fileSupported ? (
+          <button type="button" onClick={() => void linkBackupFile('ORBIT-Аня.json')}>
+            Сохранять прогресс прямо в файл на ПК
+          </button>
+        ) : (
+          <a href="#settings"><Check size={13} /> Автосохранение в браузере</a>
+        )}
+      </footer>
     </div>
   )
 }

@@ -1,7 +1,8 @@
 import { Sync } from './Sync'
 import { useState } from 'react'
 import { Award, ChartNoAxesColumn, History, Settings2, Sparkles, Volume2, VolumeX, Link2, AlertTriangle } from 'lucide-react'
-import { get, save, useData, backup, restore, getGame, updateGame, getActiveSubject, getMath, saveMath } from './store'
+import { get, save, useData, backup, restore, restoreSnapshotDay, useVaultStatus, getGame, updateGame, getActiveSubject, getMath, saveMath } from './store'
+import { linkBackupFile, reconnectBackupFile, openAndLinkBackupFile, unlinkBackupFile } from './vault'
 import { start, go, download } from './actions'
 import { topics, spec, inspect, course, contentKey, base, question, find } from './content'
 import { calendar, day, skills, forecast, daysLeft, type State } from './model'
@@ -96,18 +97,105 @@ function csv(s: State) {
   download('orbit.csv', '\uFEFF' + [keys.join(';'), ...rows.map(e => keys.map(k => encode(e[k as keyof typeof e])).join(';'))].join('\r\n'))
 }
 
+function formatTime(ms: number | null) {
+  if (!ms) return ''
+  const d = new Date(ms)
+  return d.toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' })
+}
+
 function Backups() {
-  const state = useData(), [msg, set] = useState('')
+  const state = useData(), vault = useVaultStatus(), [msg, set] = useState('')
+  const handleLink = async () => {
+    set('')
+    const r = await linkBackupFile('ORBIT-Аня.json')
+    if (r.ok) set('Готово! Теперь каждое изменение автоматически записывается в файл на компьютере.')
+    else if (r.error) set(r.error)
+  }
+  const handleReconnect = async () => {
+    set('')
+    const r = await reconnectBackupFile()
+    if (r.ok) set('Автозапись в файл снова включена.')
+    else if (r.error) set(r.error)
+  }
+  const handleOpen = async () => {
+    set('')
+    const r = await openAndLinkBackupFile(async raw => { await restore(raw) })
+    if (!r.ok && r.error) set(r.error)
+  }
   return (
     <section className="cozy-card stack">
-      <h2 style={{ margin: 0 }}>Личные данные</h2>
-      <p style={{ margin: 0 }}>Прогресс по физике, математике и твоему миру хранится локально на устройстве. Скачай копию для переноса или бэкапа.</p>
+      <h2 style={{ margin: 0 }}>Сохранение на компьютере</h2>
+      <p style={{ margin: 0 }}>
+        Всё сохраняется автоматически в двух местах браузера (с резервными снимками по дням)
+        {vault.persisted === true ? ' — хранилище защищено от очистки.' : '.'}
+      </p>
+
+      {vault.fileSupported ? (
+        <div className="stack" style={{ gap: 10, padding: 14, borderRadius: 14, background: 'var(--surface)' }}>
+          {vault.fileState === 'connected' && (
+            <>
+              <strong style={{ fontSize: 14.5 }}>Файл привязан: {vault.fileName}</strong>
+              <small className="muted">
+                Каждое изменение сразу пишется на диск{vault.fileSavedAt ? ` · последний раз в ${formatTime(vault.fileSavedAt)}` : ''}.
+                Даже если браузер сбросить, файл останется у тебя на ПК.
+              </small>
+              <div className="flex">
+                <button type="button" onClick={handleLink}>Выбрать другой файл</button>
+                <button type="button" onClick={() => void unlinkBackupFile()}>Отвязать</button>
+              </div>
+            </>
+          )}
+          {vault.fileState === 'needs_permission' && (
+            <>
+              <strong style={{ fontSize: 14.5 }}>Нужно одно нажатие после перезапуска браузера</strong>
+              <small className="muted">Браузер помнит файл «{vault.fileName}», но просит подтвердить доступ к записи.</small>
+              <div className="flex">
+                <button type="button" className="primary" onClick={handleReconnect}>Включить автозапись в {vault.fileName}</button>
+                <button type="button" onClick={() => void unlinkBackupFile()}>Отвязать</button>
+              </div>
+            </>
+          )}
+          {(vault.fileState === 'unlinked' || vault.fileState === 'error') && (
+            <>
+              <strong style={{ fontSize: 14.5 }}>Сохранять прямо в файл на ПК (рекомендуем)</strong>
+              <small className="muted">
+                Выбери один раз файл <b>ORBIT-Аня.json</b> (например, в «Документах» или Яндекс.Диске).
+                Дальше сайт сам будет сохранять туда всё: задачи, пробники, опыты и настройки.
+              </small>
+              {vault.fileError && <small style={{ color: 'var(--rose-ink)' }}>{vault.fileError}</small>}
+              <div className="flex">
+                <button type="button" className="primary" onClick={handleLink}>Выбрать файл на ПК</button>
+                <button type="button" onClick={handleOpen}>Открыть готовый файл</button>
+              </div>
+            </>
+          )}
+        </div>
+      ) : (
+        <small className="muted">
+          Этот браузер не умеет сам писать в файл на диске — для максимальной надёжности открывай ORBIT в Chrome, Edge или Яндекс Браузере, либо периодически скачивай копию ниже.
+        </small>
+      )}
+
       <div className="flex">
         <button onClick={() => download('orbit-' + calendar(Date.now()) + '.json', backup())}>Скачать JSON</button>
         <button onClick={() => csv(state)}>Выгрузить CSV</button>
       </div>
-      <label>Восстановить копию<input type="file" accept=".json" onChange={async e => { const file = e.target.files?.[0]; if (file) try { restore(await file.text()) } catch { set('Не удалось восстановить копию. Проверь файл.') } }} /></label>
-      {msg && <span role="alert">{msg}</span>}
+      <label>Восстановить копию<input type="file" accept=".json" onChange={async e => { const file = e.target.files?.[0]; if (file) try { await restore(await file.text()) } catch { set('Не удалось восстановить копию. Проверь файл.') } }} /></label>
+
+      {vault.snapshots.length > 0 && (
+        <details>
+          <summary style={{ cursor: 'pointer', fontSize: 13.5, fontWeight: 600 }}>Автоснимки по дням ({vault.snapshots.length})</summary>
+          <div className="stack" style={{ gap: 6, marginTop: 8 }}>
+            {vault.snapshots.map(s => (
+              <div key={s.day} className="row" style={{ fontSize: 13.5 }}>
+                <span>{s.day} · {formatTime(s.savedAt)}</span>
+                <button type="button" onClick={() => void restoreSnapshotDay(s.day).catch(() => set('Не удалось загрузить снимок.'))}>Вернуть этот день</button>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
+      {msg && <span role="status">{msg}</span>}
     </section>
   )
 }

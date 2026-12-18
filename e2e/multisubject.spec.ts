@@ -157,3 +157,26 @@ test('Таймер пробника по математике автоматич
   await p.clock.fastForward(30 * 60 * 1000 + 2000)
   await expect(p.getByRole('heading', { name: /Итоги пробника ОГЭ · Математика/ })).toBeVisible()
 })
+
+test('Автовосстановление из IndexedDB, если localStorage очистился, и наличие дневных снимков', async ({ page: p }) => {
+  await p.goto('/')
+  await p.getByRole('tab', { name: 'Математика' }).click()
+  await p.goto('/#lesson/quadratic-eq')
+  await p.getByRole('button', { name: /Решить самостоятельно/ }).click()
+  await p.getByRole('button', { name: 'Не знаю' }).click()
+  await expect(p.getByText(/Разберём решение/)).toBeVisible()
+  // Allow debounced IndexedDB mirror to complete
+  await p.waitForTimeout(700)
+
+  // Simulate accidental clearing of localStorage
+  await p.evaluate(() => localStorage.clear())
+  await p.reload()
+
+  // Progress MUST recover automatically from IndexedDB!
+  await p.goto('/#history')
+  await expect(p.getByText(/Квадратные уравнения/).first()).toBeVisible()
+
+  await p.goto('/#settings')
+  await expect(p.getByText(/Сохранение на компьютере/)).toBeVisible()
+  await expect(p.getByText(/Автоснимки по дням/)).toBeVisible()
+})

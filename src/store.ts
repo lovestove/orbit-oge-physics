@@ -6,6 +6,16 @@ import {topics} from './content'
 import type {SubjectId,PlanMode} from './core/subjects'
 import type {MathSubjectState} from './subjects/mathematics/types'
 import {strToU8,strFromU8,zlibSync,unzlibSync} from 'fflate'
+import {
+ initVault,
+ scheduleVaultSync,
+ flushVaultNow,
+ writeVaultSnapshot,
+ readDailySnapshot,
+ getVaultStatus,
+ subscribeVaultStatus,
+ type VaultSnapshot
+} from './vault'
 
 const key='orbit.state.1'
 const migrationBackupKey='orbit.state.1.backup'
@@ -98,6 +108,22 @@ export function pack(s:State){
 }
 export function unpack(s:string){return valid(JSON.parse(strFromU8(unzlibSync(Uint8Array.from(atob(s),c=>c.charCodeAt(0))))))}
 
+function hasProgress(s:State){
+ const m=s.subjects?.mathematics
+ return Boolean(
+  s.setup||s.log.length||s.exams.length||s.notes.length||
+  Object.keys(s.activity||{}).length||
+  (s.game&&s.game.xp>0)||
+  m?.setup||m?.log?.length||m?.exams?.length||m?.fluency?.length||m?.proofs?.length
+ )
+}
+function makeSnapshot():VaultSnapshot{
+ const extraObj:Record<string,string|null>=Object.fromEntries(extras.map(k=>[k,localStorage.getItem(k)]))
+ return {state,extra:extraObj,prefs:{labGuided:localStorage.getItem('orbit-lab-guided')},savedAt:Date.now()}
+}
+export function notifyExtrasChanged(){scheduleVaultSync()}
+export function useVaultStatus(){return useSyncExternalStore(subscribeVaultStatus,getVaultStatus)}
+
 let state:State=migrateState({...empty(),game:defaultGame()}).state,frozen=false,restoring=false,last=''
 export let warning=''
 if(typeof window!=='undefined'){
@@ -113,7 +139,31 @@ if(typeof window!=='undefined'){
   }
   setSoundEnabled(Boolean(state.game?.sound))
   if(state.path&&!location.hash)history.replaceState(null,'',state.path.startsWith('#')?state.path:'#today')
- }catch{warning='Данные не удалось прочитать. Сохранение приостановлено до восстановления из копии.';frozen=true}
+ }catch{warning='Данные не удалось прочитать. Восстанавливаем резервную копию...';frozen=true}
+ void initVault(makeSnapshot,snap=>{
+  try{
+   const rawState=snap.state as State
+   valid(rawState)
+   const migrated=migrateState(rawState).state
+   if(!frozen&&(hasProgress(state)||!hasProgress(migrated)))return false
+   const packed=pack(migrated)
+   try{
+    localStorage.setItem(key,packed)
+    last=packed
+    extras.forEach(k=>{
+     const v=snap.extra?.[k]
+     if(typeof v==='string')localStorage.setItem(k,v)
+    })
+    if(typeof snap.prefs?.labGuided==='string')localStorage.setItem('orbit-lab-guided',snap.prefs.labGuided)
+   }catch{}
+   state=migrated
+   frozen=false
+   warning=''
+   setSoundEnabled(Boolean(state.game?.sound))
+   listeners.forEach(fn=>fn())
+   return true
+  }catch{return false}
+ })
  window.addEventListener('storage',e=>{
   if(e.key!==key||e.storageArea!==localStorage)return
   if(!e.newValue){last='';warning='';frozen=false;return}
@@ -145,6 +195,7 @@ export function save(change:Partial<State>){
   localStorage.setItem(key,next)
   last=next
   warning=''
+  scheduleVaultSync()
  }catch{warning='Не удалось сохранить на устройстве. Скачай копию в настройках.'}
  listeners.forEach(fn=>fn())
 }
@@ -201,11 +252,11 @@ export function backup(){
  const extraObj:Record<string,string|null>=Object.fromEntries(extras.map(k=>[k,localStorage.getItem(k)]))
  return JSON.stringify({state,extra:extraObj,prefs:{labGuided:localStorage.getItem('orbit-lab-guided')}},null,2)
 }
-export function restore(raw:string){
+export async function restore(raw:string,skipConfirm=false){
  const {state:s,extra,prefs}=JSON.parse(raw)
  valid(s)
  for(const k of extras)if(extra?.[k])JSON.parse(extra[k])
- if(!confirm('Заменить текущий прогресс и черновики данными из копии?'))return
+ if(!skipConfirm&&!confirm('Заменить текущий прогресс и черновики данными из копии?'))return
  restoring=true
  const migrated=migrateState(s).state
  const packed=pack(migrated)
@@ -214,7 +265,13 @@ export function restore(raw:string){
  state=migrated
  extras.forEach(k=>extra?.[k]?localStorage.setItem(k,extra[k]):localStorage.removeItem(k))
  if(prefs&&typeof prefs.labGuided==='string')localStorage.setItem('orbit-lab-guided',prefs.labGuided)
+ await Promise.race([writeVaultSnapshot(makeSnapshot(),false),new Promise(r=>setTimeout(r,800))])
  location.hash='today';location.reload()
+}
+export async function restoreSnapshotDay(day:string){
+ const snap=await readDailySnapshot(day)
+ if(!snap)throw Error('Снимок не найден')
+ await restore(JSON.stringify({state:snap.state,extra:snap.extra,prefs:snap.prefs}))
 }
 export function track(){
  if(activeFlush)return activeFlush
@@ -249,7 +306,7 @@ export function track(){
  }
  activeFlush=flush
  setInterval(()=>{if(!document.hidden)flush()},15000)
- document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else tick=active=Date.now()})
- window.addEventListener('pagehide',flush)
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){flush();flushVaultNow()}else tick=active=Date.now()})
+ window.addEventListener('pagehide',()=>{flush();flushVaultNow()})
  return flush
 }
