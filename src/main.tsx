@@ -81,6 +81,9 @@ import {
 } from './subjects/mathematics/components/MathPages'
 import { FluencyTrainer } from './subjects/mathematics/components/FluencyTrainer'
 import { ProofTrainer } from './subjects/mathematics/components/ProofTrainer'
+import { MATH_SECTIONS } from './subjects/mathematics/curriculum'
+import { BrilliantHeroArt, PlayMiniArt } from './core/BrilliantArtwork'
+import { getWeeklyRhythm } from './game'
 
 function navItems(subject: SubjectId) {
   return [
@@ -463,44 +466,57 @@ function Today() {
   }
 
   return (
-    <div className="home-sanctuary calm-home">
-      <header className="home-top">
-        <h1>{greeting}</h1>
-        <small>Один спокойный шаг за раз · {isMath ? 'Математика' : 'Физика'}</small>
+    <div className="home-sanctuary calm-home" style={{ gap: 18 }}>
+      <header className="row" style={{ gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        <div>
+          <h1 style={{ margin: 0 }}>{greeting}</h1>
+          <small className="muted">Один спокойный шаг за раз · {isMath ? 'Математика' : 'Физика'} ОГЭ-2027</small>
+        </div>
+        <div className="br-week-pills" aria-label="Ритм недели">
+          {getWeeklyRhythm(game, state, now).week.map(w => (
+            <span
+              key={w.label}
+              title={w.label}
+              className={`br-day-dot ${w.active ? 'is-active' : ''} ${w.isToday ? 'is-today' : ''}`}
+            >
+              {w.label.slice(0, 2)}
+            </span>
+          ))}
+        </div>
       </header>
 
-      {/* ONE Calm Focus Action */}
-      <section className="home-spotlight calm-spotlight" aria-label="Рекомендуемый шаг">
-        <div className="home-spotlight-copy">
-          <span className="calm-eyebrow">
+      {/* Brilliant-style Featured Continue Learning Hero */}
+      <section className="br-home-hero" aria-label="Рекомендуемый шаг">
+        <div className="stack" style={{ gap: 12, minWidth: 0 }}>
+          <span className={`br-badge ${isMath ? 'is-blue' : 'is-purple'}`}>
             {isMath
               ? (mIntro ? 'Математика · первый шаг' : mActive ? 'Продолжить занятие' : `Математика · ${mTopic.section}`)
               : (phIntro ? 'Физика · первый шаг' : phActive ? 'Продолжить занятие' : `Физика · ${phTopic.section}`)}
           </span>
           <h2>{title}</h2>
-          <p>{subtitle}</p>
+          <p className="muted" style={{ margin: 0, fontSize: 14.5, maxWidth: '48ch' }}>{subtitle}</p>
+          <div className="flex" style={{ gap: 10, paddingTop: 4 }}>
+            <button className="primary big-cta" onClick={launch}>
+              {(!isMath && phIntro) || (isMath && mIntro)
+                ? 'Начать диагностику'
+                : (isMath ? mActive : phActive)
+                  ? `Продолжить · ${minutes} мин`
+                  : `Начать · ${minutes} мин`}
+              <ArrowRight size={18} />
+            </button>
+            <button
+              type="button"
+              className="quiet-action"
+              onClick={() => isMath ? startMath(false, 5) : start(false, 5)}
+            >
+              <Clock3 size={14} /> Только 5 минут
+            </button>
+          </div>
         </div>
-
-        <div className="home-spotlight-actions">
-          <button className="primary big-cta" onClick={launch}>
-            {(!isMath && phIntro) || (isMath && mIntro)
-              ? 'Начать диагностику'
-              : (isMath ? mActive : phActive)
-                ? `Продолжить · ${minutes} мин`
-                : `Начать · ${minutes} мин`}
-            <ArrowRight size={18} />
-          </button>
-          <button
-            type="button"
-            className="quiet-action"
-            onClick={() => isMath ? startMath(false, 5) : start(false, 5)}
-          >
-            <Clock3 size={14} /> Только 5 минут
-          </button>
-        </div>
+        <BrilliantHeroArt subject={isMath ? 'mathematics' : 'physics'} />
       </section>
 
-      {/* Cross-Subject Hint (shown only when a real error links physics & math) */}
+      {/* Cross-Subject Hint */}
       {topGap && (
         <section className="calm-bridge row">
           <div style={{ minWidth: 0 }}>
@@ -515,7 +531,7 @@ function Today() {
         </section>
       )}
 
-      {/* Quiet 3-stat Progress Row */}
+      {/* Brilliant 3-stat Progress Strip */}
       <section className="home-progress" aria-label="Прогресс">
         <a
           href="#theory"
@@ -525,7 +541,7 @@ function Today() {
         >
           <b>{phMastered}<small>/{topics.length}</small></b>
           <span>Физика</span>
-          <div className="mini-bar"><i style={{ width: `${Math.round((phMastered / Math.max(1, topics.length)) * 100)}%`, background: '#1E78D6' }} /></div>
+          <div className="br-course-bar"><i style={{ width: `${Math.round((phMastered / Math.max(1, topics.length)) * 100)}%`, background: 'var(--br-purple)' }} /></div>
         </a>
         <a
           href="#theory"
@@ -535,44 +551,150 @@ function Today() {
         >
           <b>{mMastered}<small>/{MATH_TOPICS.length}</small></b>
           <span>Математика</span>
-          <div className="mini-bar"><i style={{ width: `${Math.round((mMastered / Math.max(1, MATH_TOPICS.length)) * 100)}%`, background: '#0D9488' }} /></div>
+          <div className="br-course-bar"><i style={{ width: `${Math.round((mMastered / Math.max(1, MATH_TOPICS.length)) * 100)}%`, background: 'var(--br-blue)' }} /></div>
         </a>
         {openErrors > 0 ? (
           <a href="#errors" className="home-stat is-errors" style={{ color: 'inherit' }}>
             <b>{openErrors}</b>
             <span>Открытых ошибок</span>
-            <div className="mini-bar"><i style={{ width: '100%', background: 'var(--dark)' }} /></div>
+            <div className="br-course-bar"><i style={{ width: '100%', background: 'var(--br-coral)' }} /></div>
           </a>
         ) : (
           <a href="#stats" className="home-stat" style={{ color: 'inherit' }}>
             <b>{isMath ? `${mGeoMastered}/13` : `Ур. ${lvl.level}`}</b>
             <span>{isMath ? 'Геометрия' : 'Уровень'}</span>
-            <div className="mini-bar">
-              <i style={{ width: `${isMath ? Math.round((mGeoMastered / 13) * 100) : lvl.percent}%`, background: 'var(--text)' }} />
+            <div className="br-course-bar">
+              <i style={{ width: `${isMath ? Math.round((mGeoMastered / 13) * 100) : lvl.percent}%`, background: 'var(--br-green)' }} />
             </div>
           </a>
         )}
       </section>
 
-      {/* Single Clean Row of Subject Shortcuts */}
-      <nav className="calm-shortcuts" aria-label="Полезные разделы">
-        {isMath ? (
-          <>
-            <a href="#lab/geometry"><Shapes size={15} /> Геометрия</a>
-            <a href="#lab/functions"><LineChart size={15} /> Графики</a>
-            <a href="#proofs"><ShieldCheck size={15} /> Доказательства</a>
-            <a href="#fluency"><Zap size={15} /> Счёт</a>
-            <a href="#review"><RotateCcw size={15} /> Повторение</a>
-          </>
-        ) : (
-          <>
-            <a href="#formulas"><Sigma size={15} /> Формулы</a>
-            <a href="#review"><RotateCcw size={15} /> Повторение</a>
-            <a href="#missions"><Play size={15} /> Миссии</a>
-            {game.mode !== 'focus' && <a href="#world"><Sparkles size={15} /> Мой мир</a>}
-          </>
-        )}
-      </nav>
+      {/* Brilliant Visual Course Cards */}
+      <section className="stack" style={{ gap: 10 }}>
+        <div className="br-sec-head">
+          <h2>{isMath ? 'Курсы по математике' : 'Миры физики'}</h2>
+          <a href="#theory" className="back-link">{isMath ? 'Все 53 темы →' : 'Атлас 80 тем →'}</a>
+        </div>
+        <div className="br-course-grid">
+          {isMath
+            ? MATH_SECTIONS.map((sec, idx) => {
+                const secTopics = MATH_TOPICS.filter(t => t.section === sec)
+                const done = secTopics.filter(t => mSkillMap[t.id]?.mastered).length
+                const next = secTopics.find(t => !mSkillMap[t.id]?.mastered) || secTopics[0]
+                const tones = ['blue', 'purple', 'green', 'amber', 'coral', 'blue'] as const
+                const barColors = ['var(--br-blue)', 'var(--br-purple)', 'var(--br-green)', 'var(--br-amber)', 'var(--br-coral)', 'var(--br-blue)']
+                const glyphs = ['÷', 'x²', 'f(x)', '△', 'P', '№1']
+                return (
+                  <a key={sec} href={`#lesson/${next.id}`} className="br-course-card">
+                    <div className="br-course-top">
+                      <span className={`br-course-icon is-${tones[idx % tones.length]}`}>{glyphs[idx % glyphs.length]}</span>
+                      <div className="br-course-meta">
+                        <strong>{sec}</strong>
+                        <small>{done} из {secTopics.length} тем</small>
+                      </div>
+                    </div>
+                    <div className="br-course-bar">
+                      <i style={{ width: `${Math.max(done ? 8 : 0, Math.round((done / Math.max(1, secTopics.length)) * 100))}%`, background: barColors[idx % barColors.length] }} />
+                    </div>
+                  </a>
+                )
+              })
+            : [...new Set(topics.map(t => t.section))].slice(0, 6).map((sec, idx) => {
+                const secTopics = topics.filter(t => t.section === sec)
+                const done = secTopics.filter(t => phSkillMap[t.id]?.mastered).length
+                const next = secTopics.find(t => !phSkillMap[t.id]?.mastered) || secTopics[0]
+                const tones = ['purple', 'blue', 'green', 'amber', 'coral', 'purple'] as const
+                const barColors = ['var(--br-purple)', 'var(--br-blue)', 'var(--br-green)', 'var(--br-amber)', 'var(--br-coral)', 'var(--br-purple)']
+                const physGlyph: Record<string, string> = {
+                  'Основы': 'м',
+                  'Эксперимент': '±',
+                  'Механика': 'F',
+                  'Давление': 'p',
+                  'Волны': 'λ',
+                  'Теплота': 'Q',
+                  'Электричество': 'Ω',
+                  'Магнетизм': 'B',
+                  'Оптика': 'n',
+                  'Квантовая': 'ℏ',
+                  'Атом': 'ℏ',
+                  'Космос': 'g'
+                }
+                const glyph = physGlyph[sec] || sec.slice(0, 2)
+                return (
+                  <a key={sec} href={`#lesson/${next.id}`} className="br-course-card">
+                    <div className="br-course-top">
+                      <span className={`br-course-icon is-${tones[idx % tones.length]}`}>{glyph}</span>
+                      <div className="br-course-meta">
+                        <strong>{sec}</strong>
+                        <small>{done} из {secTopics.length} тем</small>
+                      </div>
+                    </div>
+                    <div className="br-course-bar">
+                      <i style={{ width: `${Math.max(done ? 8 : 0, Math.round((done / Math.max(1, secTopics.length)) * 100))}%`, background: barColors[idx % barColors.length] }} />
+                    </div>
+                  </a>
+                )
+              })}
+        </div>
+      </section>
+
+      {/* Tactile 1-Minute Interactive Playgrounds */}
+      <section className="stack" style={{ gap: 10 }}>
+        <div className="br-sec-head">
+          <h2>Интерактивы на 1 минуту</h2>
+          <a href={isMath ? '#lab/visual' : '#lab/ohm'} className="back-link">Все лаборатории →</a>
+        </div>
+        <div className="br-play-grid">
+          {isMath ? (
+            <>
+              <a href="#lab/visual" className="br-play-card">
+                <PlayMiniArt kind="balance" />
+                <strong>Наглядные модели</strong>
+                <small>Дроби, весы, ФСУ, прогрессии</small>
+              </a>
+              <a href="#lab/geometry" className="br-play-card">
+                <PlayMiniArt kind="pythagoras" />
+                <strong>Геометрия (16 теорем)</strong>
+                <small>Живые чертежи и доказательства</small>
+              </a>
+              <a href="#lab/functions" className="br-play-card">
+                <PlayMiniArt kind="parabola" />
+                <strong>Графики функций</strong>
+                <small>Парабола и прямая y = m</small>
+              </a>
+              <a href="#proofs" className="br-play-card">
+                <PlayMiniArt kind="proofs" />
+                <strong>Доказательства ОГЭ</strong>
+                <small>Собери цепочку без зубрёжки</small>
+              </a>
+            </>
+          ) : (
+            <>
+              <a href="#lab/ohm" className="br-play-card">
+                <PlayMiniArt kind="ohm" />
+                <strong>Закон Ома</strong>
+                <small>Живая электрическая цепь</small>
+              </a>
+              <a href="#lab/archimedes" className="br-play-card">
+                <PlayMiniArt kind="lab" />
+                <strong>47 опытов</strong>
+                <small>Пошаговый разбор с нуля</small>
+              </a>
+              <a href="#formulas" className="br-play-card">
+                <PlayMiniArt kind="formulas" />
+                <strong>Формулы KaTeX</strong>
+                <small>Весь справочник ОГЭ</small>
+              </a>
+              <a href="#missions" className="br-play-card">
+                <PlayMiniArt kind="missions" />
+                <strong>Миссии</strong>
+                <small>Физика в игровых задачах</small>
+              </a>
+            </>
+          )}
+        </div>
+      </section>
 
       {/* Everything else is peacefully tucked away until requested */}
       <details className="calm-more">

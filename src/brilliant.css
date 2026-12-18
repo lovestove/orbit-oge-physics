@@ -1062,3 +1062,405 @@ input[type="range"] {
 main, .stack, .reading, .narrow, .cozy-card, .br-step-card, .br-canvas {
   min-width: 0;
 }
+
+/* ==========================================================================
+   Full-Site Brilliant.org Redesign: Home, Courses, Playgrounds, Catalog,
+   Formula Grid, Desktop Nav & Profile Polish
+   ========================================================================== */
+
+/* Active desktop nav item styled as crisp Brilliant dark pill/underline */
+.desktop-nav a[aria-current="page"] {
+  color: var(--text) !important;
+  font-weight: 800 !important;
+  border-bottom: 3px solid var(--accent) !important;
+}
+
+/* Home Hero Card — iconic Brilliant Continue Learning showcase */
+.br-home-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) auto;
+  align-items: center;
+  gap: 20px;
+  padding: 24px 26px;
+  background: var(--panel);
+  border: 2px solid var(--line);
+  border-radius: 24px;
+  box-shadow: 0 5px 0 var(--lip);
+}
+
+.br-hero-art {
+  display: block;
+  width: 210px;
+  height: auto;
+  flex-shrink: 0;
+}
+
+.br-home-hero h2 {
+  font-size: clamp(22px, 3vw, 30px);
+  line-height: 1.15;
+  margin: 0;
+  color: var(--text);
+}
+
+/* Section heading with optional action link */
+.br-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.br-sec-head h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+/* Course Cards Grid ("Курсы и разделы") */
+.br-course-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.br-course-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 15px 16px;
+  border-radius: 18px;
+  border: 2px solid var(--line);
+  background: var(--panel);
+  box-shadow: 0 4px 0 var(--lip);
+  color: var(--text);
+  text-decoration: none;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, border-color 0.12s ease;
+  min-width: 0;
+}
+
+.br-course-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 var(--lip);
+}
+
+.br-course-card:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--lip);
+}
+
+.br-course-top {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.br-course-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 2px solid transparent;
+  font-weight: 800;
+}
+
+.br-course-icon.is-blue { background: var(--br-blue-soft); border-color: var(--br-blue); color: var(--br-blue-ink); }
+.br-course-icon.is-green { background: var(--br-green-soft); border-color: var(--br-green); color: var(--br-green-ink); }
+.br-course-icon.is-amber { background: var(--br-amber-soft); border-color: var(--br-amber); color: var(--br-amber-ink); }
+.br-course-icon.is-purple { background: var(--br-purple-soft); border-color: var(--br-purple); color: var(--br-purple-ink); }
+.br-course-icon.is-coral { background: var(--br-coral-soft); border-color: var(--br-coral); color: var(--br-coral-ink); }
+
+.br-course-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.br-course-meta strong {
+  font-size: 14.5px;
+  line-height: 1.25;
+  color: var(--text);
+}
+.br-course-meta small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.br-course-bar {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.br-course-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+/* Interactive 1-minute Playground Cards */
+.br-play-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 11px;
+}
+
+.br-play-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 14px 12px;
+  border-radius: 18px;
+  border: 2px solid var(--line);
+  background: var(--panel);
+  box-shadow: 0 4px 0 var(--lip);
+  color: var(--text);
+  text-decoration: none;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, border-color 0.12s ease;
+}
+.br-play-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+.br-play-card strong {
+  font-size: 13.5px;
+  line-height: 1.25;
+}
+.br-play-card small {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+/* Textbook / Practice Visual Chapter Blocks */
+.br-chapter-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.br-chapter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-radius: 16px;
+  border: 2px solid var(--line);
+  background: var(--bg-soft);
+}
+.br-chapter-head.is-blue { border-left: 6px solid var(--br-blue); }
+.br-chapter-head.is-green { border-left: 6px solid var(--br-green); }
+.br-chapter-head.is-amber { border-left: 6px solid var(--br-amber); }
+.br-chapter-head.is-purple { border-left: 6px solid var(--br-purple); }
+.br-chapter-head.is-coral { border-left: 6px solid var(--br-coral); }
+
+.br-topic-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.br-topic-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: 16px;
+  border: 2px solid var(--line);
+  background: var(--panel);
+  box-shadow: 0 3px 0 var(--lip);
+  color: var(--text);
+  text-decoration: none;
+  text-align: left;
+  width: 100%;
+  cursor: pointer;
+  min-width: 0;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, border-color 0.12s ease;
+}
+.br-topic-card:hover {
+  border-color: var(--accent);
+  background: var(--bg-soft);
+}
+.br-topic-card:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--lip);
+}
+.br-topic-card.is-mastered {
+  border-color: var(--br-green);
+  background: var(--br-green-soft);
+}
+
+.br-topic-num {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--surface);
+  border: 1.5px solid var(--line-strong);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.br-topic-card.is-mastered .br-topic-num {
+  background: var(--br-green);
+  border-color: var(--br-green-lip);
+  color: #FFFFFF;
+}
+
+/* Crisp 2–3 Column Spacious KaTeX Formula Reference Grid */
+.br-formula-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+  gap: 14px;
+}
+
+.br-formula-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  border: 2px solid var(--line);
+  background: var(--panel);
+  box-shadow: 0 3px 0 var(--lip);
+  color: var(--text);
+  text-decoration: none;
+  min-width: 0;
+  transition: border-color 0.12s ease, transform 0.08s ease;
+}
+.br-formula-tile:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+.br-formula-tile-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.br-formula-tile-head strong {
+  font-size: 14.5px;
+  line-height: 1.3;
+}
+.br-formula-tile-head .br-badge {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.br-formula-tile-tex {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bg-soft);
+  border: 1.5px solid var(--line);
+  overflow-x: auto;
+  max-width: 100%;
+  text-align: center;
+  font-size: 0.94em;
+}
+
+/* Weekly Streak Pills on Home */
+.br-week-pills {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.br-day-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 2px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.br-day-dot.is-active {
+  background: var(--br-green);
+  border-color: var(--br-green-lip);
+  color: #FFFFFF;
+}
+.br-day-dot.is-today {
+  border-color: var(--accent);
+  color: var(--accent-deep);
+}
+
+/* Responsive Home Hero & Grids */
+@media (max-width: 720px) {
+  .br-home-hero {
+    grid-template-columns: 1fr;
+    padding: 18px 16px;
+    text-align: left;
+  }
+  .br-hero-art {
+    width: 168px;
+    margin: 0 auto;
+    order: -1;
+  }
+  .br-course-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .br-play-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 380px) {
+  .br-course-grid,
+  .br-play-grid,
+  .br-topic-grid,
+  .br-formula-grid {
+    grid-template-columns: 1fr;
+  }
+  .br-day-dot {
+    width: 24px;
+    height: 24px;
+    font-size: 9.5px;
+  }
+}
+
+/* Ensure crisp stat tiles across Profile & Stats */
+.stat-tiles .cozy-card strong {
+  font-size: clamp(22px, 3vw, 30px);
+  letter-spacing: -0.02em;
+}
+
+.home-stat {
+  border: 2px solid var(--line) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 3px 0 var(--lip) !important;
+  background: var(--panel) !important;
+}
+
+.home-stat:hover {
+  border-color: var(--accent) !important;
+}
+
+.practice-banner {
+  border: 2px solid var(--line) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 3px 0 var(--lip) !important;
+  background: var(--bg-soft) !important;
+}
+
+.world-map-wrap,
+.map-frame {
+  border: 2px solid var(--line) !important;
+  border-radius: 20px !important;
+  box-shadow: 0 4px 0 var(--lip) !important;
+  overflow: hidden;
+}
+

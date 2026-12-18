@@ -729,29 +729,91 @@ export function MathBrowse({ page }: { page: keyof typeof LABELS }) {
         )}
       </div>
 
-      <div className="cozy-card list">
-        {items.map(({ topic: t, s, reason, level: rec }, i) => {
-          const inner = (
-            <>
-              <b className="tile">{s.mastered ? <Check /> : route ? i + 1 : page === 'formulas' ? 'ƒ' : <BookOpen />}</b>
-              <div>
-                {t.title}
-                {page === 'formulas' ? (
-                  <div className="formula katex-scroll"><MathTex tex={formulaToLatex(t.formula)} /></div>
-                ) : (
-                  <sub>
-                    {t.section} · № {t.numbers.join(', ')} · {route ? reason : s.count ? `${s.diagnosis.label} (${Math.round(s.p * 100)}%)` : t.foundation ? 'Фундамент 5–8 кл.' : 'Новая тема'}
-                  </sub>
-                )}
+      {page === 'formulas' ? (
+        <div className="br-formula-grid">
+          {items.map(({ topic: t }) => (
+            <a key={t.id} href={'#lesson/' + t.id} className="br-formula-tile">
+              <div className="br-formula-tile-head">
+                <strong>{t.title}</strong>
+                <span className="br-badge is-blue" style={{ padding: '2px 7px', fontSize: 10 }}>№ {t.numbers[0]}</span>
               </div>
-              <ChevronRight />
-            </>
-          )
-          return practice
-            ? <button key={t.id} onClick={() => issueMath(t.id, ((level || rec) as 1 | 2 | 3))}>{inner}</button>
-            : <a key={t.id} href={'#lesson/' + t.id}>{inner}</a>
-        })}
-      </div>
+              <div className="br-formula-tile-tex">
+                <MathTex tex={formulaToLatex(t.formula)} display />
+              </div>
+              <small className="muted">{t.section}</small>
+            </a>
+          ))}
+        </div>
+      ) : !route && !search && !section && !ogeNum ? (
+        <div className="stack" style={{ gap: 22 }}>
+          {MATH_SECTIONS.map((sec, sIdx) => {
+            const secItems = items.filter(x => x.topic.section === sec)
+            if (!secItems.length) return null
+            const doneCount = secItems.filter(x => x.s.mastered).length
+            const tones = ['blue', 'purple', 'green', 'amber', 'coral', 'blue'] as const
+            const tone = tones[sIdx % tones.length]
+            const barColor = `var(--br-${tone})`
+            return (
+              <section key={sec} className="br-chapter-block">
+                <div className={`br-chapter-head is-${tone}`}>
+                  <div className="stack" style={{ gap: 2 }}>
+                    <strong style={{ fontSize: 16.5 }}>{sec}</strong>
+                    <small className="muted">{doneCount} из {secItems.length} тем освоено</small>
+                  </div>
+                  <div style={{ width: 120, maxWidth: '100%' }}>
+                    <div className="br-course-bar">
+                      <i style={{ width: `${Math.max(doneCount ? 8 : 0, Math.round((doneCount / secItems.length) * 100))}%`, background: barColor }} />
+                    </div>
+                  </div>
+                </div>
+                <div className="br-topic-grid">
+                  {secItems.map(({ topic: t, s, level: rec }, idx) => {
+                    const cardInner = (
+                      <>
+                        <span className="br-topic-num">{s.mastered ? <Check size={16} /> : idx + 1}</span>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <strong style={{ display: 'block', fontSize: 14, lineHeight: 1.3 }}>{t.title}</strong>
+                          <small className="muted">№ {t.numbers.join(', ')} ОГЭ{t.foundation ? ' · база 5–8 кл.' : ''}</small>
+                        </div>
+                        <ChevronRight size={17} color="var(--muted)" />
+                      </>
+                    )
+                    return practice ? (
+                      <button key={t.id} type="button" className={`br-topic-card ${s.mastered ? 'is-mastered' : ''}`} onClick={() => issueMath(t.id, ((level || rec) as 1 | 2 | 3))}>
+                        {cardInner}
+                      </button>
+                    ) : (
+                      <a key={t.id} href={'#lesson/' + t.id} className={`br-topic-card ${s.mastered ? 'is-mastered' : ''}`}>
+                        {cardInner}
+                      </a>
+                    )
+                  })}
+                </div>
+              </section>
+            )
+          })}
+        </div>
+      ) : (
+        <div className="br-topic-grid">
+          {items.map(({ topic: t, s, reason, level: rec }, i) => {
+            const inner = (
+              <>
+                <span className="br-topic-num">{s.mastered ? <Check size={16} /> : route ? i + 1 : <BookOpen size={15} />}</span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <strong style={{ display: 'block', fontSize: 14, lineHeight: 1.3 }}>{t.title}</strong>
+                  <small className="muted">
+                    {t.section} · № {t.numbers.join(', ')} · {route ? reason : s.count ? `${s.diagnosis.label} (${Math.round(s.p * 100)}%)` : t.foundation ? 'Фундамент 5–8 кл.' : 'Новая тема'}
+                  </small>
+                </div>
+                <ChevronRight size={17} color="var(--muted)" />
+              </>
+            )
+            return practice
+              ? <button key={t.id} type="button" className={`br-topic-card ${s.mastered ? 'is-mastered' : ''}`} onClick={() => issueMath(t.id, ((level || rec) as 1 | 2 | 3))}>{inner}</button>
+              : <a key={t.id} href={'#lesson/' + t.id} className={`br-topic-card ${s.mastered ? 'is-mastered' : ''}`}>{inner}</a>
+          })}
+        </div>
+      )}
     </div>
   )
 }

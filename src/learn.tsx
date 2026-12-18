@@ -624,24 +624,37 @@ export function Browse({ page }: { page: keyof typeof labels }) {
 
           {!items.length ? (
             <p className="muted">Ничего не нашлось — проверь запрос или выбери другой раздел.</p>
+          ) : page === 'formulas' ? (
+            <div className="br-formula-grid">
+              {items.map(({ topic: t }) => (
+                <a key={t.id} href={'#lesson/' + t.id} className="br-formula-tile">
+                  <div className="br-formula-tile-head">
+                    <strong>{t.title}</strong>
+                    <span className="br-badge is-purple" style={{ padding: '2px 7px', fontSize: 10 }}>№ {t.numbers[0]}</span>
+                  </div>
+                  <div className="br-formula-tile-tex">
+                    <MathTex tex={formulaToLatex(t.formula)} display />
+                  </div>
+                  <small className="muted">{t.section}</small>
+                </a>
+              ))}
+            </div>
           ) : (
-            <div className="cozy-card list">
+            <div className="br-topic-grid">
               {items.map(({ topic: t, s, reason, level: recommended }, i) => {
                 const body = (
                   <>
-                    <b className={`tile ${s.mastered ? 'is-done' : ''}`}>{s.mastered ? <Check size={17} /> : page === 'route' ? i + 1 : page === 'formulas' ? 'ƒ' : <BookOpen size={16} />}</b>
-                    <div>
-                      {t.title}
-                      {page === 'formulas' ? (
-                        <div className="formula katex-scroll"><MathTex tex={formulaToLatex(t.formula)} /></div>
-                      ) : (
-                        <sub>{t.section} · № {t.numbers.join(', ')} · {page === 'route' ? reason : s.count ? (s.mastered ? 'Освоено' : s.due ? 'Пора повторить' : 'В работе') : 'Новая тема'}</sub>
-                      )}
+                    <span className="br-topic-num">{s.mastered ? <Check size={16} /> : page === 'route' ? i + 1 : <BookOpen size={15} />}</span>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <strong style={{ display: 'block', fontSize: 14, lineHeight: 1.3 }}>{t.title}</strong>
+                      <small className="muted">{t.section} · № {t.numbers.join(', ')} · {page === 'route' ? reason : s.count ? (s.mastered ? 'Освоено' : s.due ? 'Пора повторить' : 'В работе') : 'Новая тема'}</small>
                     </div>
-                    <ChevronRight size={18} />
+                    <ChevronRight size={17} color="var(--muted)" />
                   </>
                 )
-                return practice ? <button key={t.id} onClick={() => issue(t.id, level || recommended)}>{body}</button> : <a key={t.id} href={'#lesson/' + t.id}>{body}</a>
+                return practice
+                  ? <button key={t.id} type="button" className={`br-topic-card ${s.mastered ? 'is-mastered' : ''}`} onClick={() => issue(t.id, level || recommended)}>{body}</button>
+                  : <a key={t.id} href={'#lesson/' + t.id} className={`br-topic-card ${s.mastered ? 'is-mastered' : ''}`}>{body}</a>
               })}
             </div>
           )}
