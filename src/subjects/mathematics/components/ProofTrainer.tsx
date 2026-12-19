@@ -216,6 +216,7 @@ type Mode = 'build' | 'order' | 'justify' | 'fill' | 'flaw'
 
 export function ProofTrainer() {
   const [probIdx, setProbIdx] = useState(0)
+  const [started,setStarted]=useState(Date.now)
   const [mode, setMode] = useState<Mode>('build')
   const problem = PROOF_PROBLEMS[probIdx]
 
@@ -225,7 +226,7 @@ export function ProofTrainer() {
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null)
 
   const switchProblem = (idx: number) => {
-    setProbIdx(idx)
+    setProbIdx(idx);setStarted(Date.now())
     setChain([])
     setOrderList([...PROOF_PROBLEMS[idx].nodes].reverse().map(n => n.id))
     setSelectedOpt(null)
@@ -234,7 +235,9 @@ export function ProofTrainer() {
 
   const recordProof = (ok: boolean) => {
     const m = getMath()
-    saveMath({ proofs: [...m.proofs, { at: Date.now(), proofId: problem.id, mode, ok, seconds: 45 }] })
+    const at=Date.now(),seconds=Math.max(0,Math.floor((at-started)/1000)),task='proof:'+problem.id+':'+mode
+    if(m.log.some(e=>e.task===task))return
+    saveMath({ proofs: [...m.proofs, { at, proofId: problem.id, mode, ok, seconds }],log:[...m.log,{at,id:'geometry-proofs',task,kind:mode==='build'?'proof':'lesson',template:problem.id,ok,hints:0,confidence:2,seconds,difficulty:3,n:24,seed:probIdx,skipped:false}] })
     if (ok) {
       emitGame({ id: `proof:${problem.id}:${mode}`, type: 'independent_solution', topicId: 'geometry-proofs', difficulty: 3 })
     }
@@ -272,7 +275,7 @@ export function ProofTrainer() {
             role="tab"
             aria-selected={mode === m}
             className={mode === m ? 'is-active' : ''}
-            onClick={() => { setMode(m); setSelectedOpt(null); setStatus(null) }}
+            onClick={() => { setMode(m);setStarted(Date.now()); setSelectedOpt(null); setStatus(null) }}
           >
             {lbl}
           </button>

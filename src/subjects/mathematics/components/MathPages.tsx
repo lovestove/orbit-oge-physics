@@ -1,3 +1,8 @@
+import {MathMaterialsEditor} from './MathMaterialsEditor'
+import { branchLabels,branchHint,suggestBranch,type HintBranch } from '../../../core/hintBranch'
+import { sessionLimit } from '../../../core/sessionPlan'
+import { PlanSteps } from '../../../core/PlanSteps'
+import { beginMath } from '../mathActions'
 import { useState } from 'react'
 import {
   ArrowLeft,
@@ -70,9 +75,10 @@ export function MathLearnTabs({ active }: { active: 'theory' | 'route' | 'map' |
   )
 }
 
-export function MathPracticeTabs({ active }: { active: 'practice' | 'fluency' | 'proofs' | 'review' | 'errors' }) {
+export function MathPracticeTabs({ active }: { active: 'practice' | 'fipi' | 'fluency' | 'proofs' | 'review' | 'errors' }) {
   const items = [
     ['practice', 'Задачи'],
+    ['fipi', 'Банк ФИПИ'],
     ['fluency', 'Счёт'],
     ['proofs', 'Доказательства'],
     ['review', 'Повторение'],
@@ -154,7 +160,9 @@ export function MathLearn({ topic }: { topic: MathTopic }) {
 
   const checkScaffold = (e: React.FormEvent) => {
     e.preventDefault()
-    setScafState(scaffoldMatches(scafInput, topic.scaffold.answer) ? 'ok' : 'err')
+    const ok=scaffoldMatches(scafInput,topic.scaffold.answer), task='lesson-scaffold:'+topic.id+':v1'
+    if(scafInput.trim()&&!getMath().log.some(e=>e.task===task))saveMath({log:[...getMath().log,{at:Date.now(),id:topic.id,seed:0,task,template:'lesson-scaffold',kind:'lesson',ok,hints:1,confidence:2,seconds:0,difficulty:1,n:topic.numbers[0]||0,skipped:false,...(!ok?{review:{prompt:topic.scaffold.prompt,response:scafInput.slice(0,1200),expected:topic.scaffold.answer,steps:topic.scaffold.givenSteps}}:{})}]})
+    setScafState(ok ? 'ok' : 'err')
   }
 
   const goStep = (i: number) => {
@@ -367,12 +375,12 @@ export function MathSolve() {
   const fact = d.kind === 'fact'
   const inSession = d.kind === 'session' || d.kind === 'diagnostic' || d.kind === 'cross_repair'
   const q = generateMathTask(d.id, d.seed, d.level, Boolean(d.holdout))
-  const c = d.checked
-  const totalSteps = inSession && s ? (s.returnToPhysicsTopic ? 2 : s.diagnostic ? 6 : Math.max(2, Math.ceil(s.minutes / 3))) : 0
+  const c = d.checked,branch=d.hintBranch||suggestBranch([...m.log].reverse().find(x=>x.id===d.id&&!x.ok)?.error),trail=d.hintTrail||q.hints.slice(0,d.hints)
+  const totalSteps = inSession && s ? (s.returnToPhysicsTopic ? 2 : sessionLimit('mathematics', s.minutes, s.diagnostic)) : 0
 
   const update = (patch: Partial<typeof d>) => saveMath({ draft: { ...getMath().draft!, ...patch } })
 
-  function mark(ok: boolean, error?: MathErrorCategory) {
+  function mark(ok: boolean, error?: MathErrorCategory, skipped = false) {
     flushTime()
     const cur = getMath().draft!
     const prevLogs = getMath().log.filter(x => x.id === d!.id)
@@ -387,7 +395,7 @@ export function MathSolve() {
       task: fact ? `${d!.id}-fact-${d!.seed % 4}` : q.id,
       template: fact ? 'fact' : q.template,
       family: fact ? 'fact' : q.family,
-      holdout: Boolean(d!.holdout),
+      holdout: false, // practice drills can be previewed; only the separate control papers test unseen readiness
       kind: d!.kind,
       ok,
       hints: cur.hints,
@@ -397,6 +405,7 @@ export function MathSolve() {
       n: q.number,
       error,
       method: cur.method,
+      ...(!fact && !ok ? { skipped, review: { prompt: q.text, response: skipped ? '' : cur.value.slice(0, 1200), expected: q.answer, steps: q.steps } } : {}),
       experimentArm: cur.experimentArm
     }
 
@@ -408,7 +417,7 @@ export function MathSolve() {
       playCorrect()
       if (!cur.hints) {
         emitGame({ id: `msol:${e.at}`, type: 'independent_solution', topicId: `math:${d!.id}`, difficulty: d!.level, template: e.template, at: e.at })
-        if (wasOpenError) emitGame({ id: `mrepair:${d!.id}:${e.at}`, type: 'misconception_resolved', topicId: `math:${d!.id}`, at: e.at })
+        if (!fact && wasOpenError && !unresolvedMath(nextLog).some(x => x.id === e.id)) emitGame({ id: `mrepair:${d!.id}:${e.at}`, type: 'misconception_resolved', topicId: `math:${d!.id}`, at: e.at })
         if (hadPrevOk) emitGame({ id: `mretain:${d!.id}:${calendar(e.at)}`, type: 'knowledge_retained', topicId: `math:${d!.id}`, at: e.at })
       } else {
         emitGame({ id: `masst:${e.at}`, type: 'assisted_solution', topicId: `math:${d!.id}`, difficulty: d!.level, at: e.at })
@@ -458,9 +467,9 @@ export function MathSolve() {
       <section className="cozy-card stack solve-card">
         <div className="row">
           <span className="pill-soft">
-            {fact ? 'Карточка памяти' : d.kind === 'diagnostic' ? 'Диагностика без подсказок' : d.holdout ? `${t.title} · Контроль переноса` : t.title}
+            {fact ? 'Карточка памяти' : d.kind === 'diagnostic' ? 'Диагностика без подсказок' : d.holdout ? `${t.title} · Другой тренировочный вариант` : t.title}
           </span>
-          {!fact && <small>№ {q.number} ОГЭ · Уровень {d.level}</small>}
+          {!fact && <small>Навык к № {q.number} ОГЭ · уровень {d.level}</small>}
         </div>
 
         {fact ? (
@@ -516,20 +525,21 @@ export function MathSolve() {
                       <button type="button" key={v} aria-pressed={i + 1 === d.confidence} onClick={() => update({ confidence: i + 1 })}>{v}</button>
                     ))}
                   </div>
+                  {d.kind!=='diagnostic'&&<label>Что подсказать?<select value={branch} onChange={e=>update({hintBranch:e.target.value as HintBranch})}>{Object.entries(branchLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>}
                   <div className="flex">
                     <button className="primary">Проверить</button>
                     {d.kind !== 'diagnostic' && d.hints < 7 && (
-                      <button type="button" onClick={() => { update({ hints: d.hints + 1 }); playTap() }}>
+                      <button type="button" onClick={() => { update({ hints: d.hints + 1,hintTrail:[...trail,branchHint(q,branch,d.hints+1)] }); playTap() }}>
                         <Lightbulb size={18} /> Подсказка {d.hints + 1}/7
                       </button>
                     )}
-                    <button type="button" onClick={() => mark(false, 'Понимание условия')}>Не знаю</button>
+                    <button type="button" onClick={() => mark(false, 'Понимание условия', true)}>Не знаю</button>
                   </div>
                 </>
               )}
             </form>
-            {!c && q.hints.slice(0, d.hints).map((h, i) => (
-              <div key={i} className="hint-card"><b className="accent">{i + 1}. {HINT_NAMES[i]}</b><p style={{ margin: '4px 0 0' }}><MathText text={h} /></p></div>
+            {!c && trail.map((h, i) => (
+              <div key={i} className="hint-card"><b className="accent">Подсказка {i + 1}</b><p style={{ margin: '4px 0 0' }}><MathText text={h} /></p></div>
             ))}
           </>
         )}
@@ -597,7 +607,7 @@ export function MathSummary() {
   const m = getMath(), s = m.session
   const game = getGame()
   if (!s) return <a href="#today">На главную</a>
-  const entries = m.log.slice(s.base, s.base + s.count)
+  const entries = m.log.slice(s.base).filter(e => ['session','diagnostic','cross_repair'].includes(e.kind)).slice(0, s.count)
   const solo = entries.filter(e => e.ok && !e.hints).length
 
   return (
@@ -605,7 +615,7 @@ export function MathSummary() {
       <div className="cozy-card summary-hero">
         {game.mode !== 'focus' && <Ori body={game.pet.body} hat={game.pet.hat} neck={game.pet.neck} prop={game.pet.prop} mood="happy" size={96} />}
         <div>
-          <h1 style={{ margin: '0 0 6px' }}>{s.returnToPhysicsTopic ? 'Математический фундамент укреплён!' : s.diagnostic ? 'Диагностика по математике завершена' : 'Итоги занятия по математике'}</h1>
+          <h1 style={{ margin: '0 0 6px' }}>{s.returnToPhysicsTopic ? 'Разбор математической основы завершён' : s.diagnostic ? 'Диагностика по математике завершена' : 'Итоги занятия по математике'}</h1>
           <p style={{ margin: 0 }}>Самостоятельно решено <strong>{solo} из {entries.length}</strong>. Карта математических знаний обновлена.</p>
         </div>
       </div>
@@ -638,7 +648,8 @@ export function MathSummary() {
       </div>
 
       <div className="flex">
-        <a href="#route" className="btn primary">Маршрут математики</a>
+        <a href="#stats" className="btn primary">Мой прогресс</a>
+        <a href="#route" className="btn">Маршрут математики</a>
         <a href="#world" className="btn">Заглянуть в мой мир</a>
       </div>
     </section>
@@ -702,7 +713,7 @@ export function MathBrowse({ page }: { page: keyof typeof LABELS }) {
             </div>
           </div>
           <div className="flex">
-            <button className="primary" onClick={() => startMath(true, 10)}>Адаптивная диагностика</button>
+            <button className="primary" onClick={() => startMath(true)}>Адаптивная диагностика</button>
             <a className="btn" href="#fluency"><Zap size={15} /> Тренажёр вычислений</a>
             <a className="btn" href="#proofs"><ShieldCheck size={15} /> Тренажёр доказательств</a>
             {m.draft && !m.draft.checked && <a className="btn" href="#solve">Вернуться к задаче</a>}
@@ -1043,7 +1054,7 @@ export function MathSetup() {
         onSubmit={e => {
           e.preventDefault()
           saveMath({ profile: p, setup: true })
-          startMath(true, 10)
+          beginMath(true, p.duration)
         }}
       >
         <div className="two-col">
@@ -1067,6 +1078,7 @@ export function MathSetup() {
           <label>Минут в день<input type="number" min={5} max={300} required value={p.available} onChange={e => setP({ ...p, available: +e.target.value })} /></label>
           <label>Длина одного занятия<input type="number" min={5} max={120} required value={p.duration} onChange={e => setP({ ...p, duration: +e.target.value })} /></label>
         </div>
+        <PlanSteps subject="mathematics" minutes={p.duration || 15} diagnostic topic="" reason="" />
         <div className="flex">
           <button className="primary">Начать адаптивную диагностику</button>
           <button type="button" onClick={() => { saveMath({ profile: p, setup: true }); goHash('today') }}>Перейти без теста</button>
@@ -1087,13 +1099,13 @@ export function MathAdminAudit() {
 
   const codifierRows = [...new Set(mathExamSpec.tasks.flatMap(t => t.codifier))].sort().map(code => {
     const covered = MATH_TOPICS.filter(t => t.codes.includes(code))
-    const okGen = covered.every(t => validMathTask(generateMathTask(t.id, 17, 1, false)) && validMathTask(generateMathTask(t.id, 17, 2, true)))
+    const okGen = covered.length>0 && covered.every(t => validMathTask(generateMathTask(t.id, 17, 1, false)) && validMathTask(generateMathTask(t.id, 17, 2, true)))
     return {
       code,
       topics: covered,
       hasTheory: covered.length > 0,
-      hasVisual: covered.every(t => Boolean(t.visualId)),
-      hasExamples: covered.every(t => t.examples.length > 0),
+      hasVisual: covered.length>0&&covered.every(t => Boolean(t.visualId)),
+      hasExamples: covered.length>0&&covered.every(t => t.examples.length > 0),
       hasGenerator: okGen,
       hasExam: mathExamSpec.tasks.some(x => x.codifier.includes(code))
     }
@@ -1108,9 +1120,10 @@ export function MathAdminAudit() {
         </span>
       </div>
       <p className="muted" style={{ margin: 0 }}>
-        Область контента отделена от личной статистики ученицы. Ниже — автоматический отчёт покрытия кодификатора ФИПИ ОГЭ-2027.
+        Только учебные материалы; личной статистики здесь нет. Совпадение кодов — проверка разметки, не гарантия полноты подготовки.
       </p>
 
+      <MathMaterialsEditor/>
       <div className="br-scroll-x br-card" style={{ padding: 12 }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
           <thead>
@@ -1120,7 +1133,7 @@ export function MathAdminAudit() {
               <th style={{ padding: 6, borderBottom: '1px solid var(--line)' }}>Теория</th>
               <th style={{ padding: 6, borderBottom: '1px solid var(--line)' }}>Визуал</th>
               <th style={{ padding: 6, borderBottom: '1px solid var(--line)' }}>Примеры</th>
-              <th style={{ padding: 6, borderBottom: '1px solid var(--line)' }}>Генератор + Holdout</th>
+              <th style={{ padding: 6, borderBottom: '1px solid var(--line)' }}>Учебные шаблоны</th>
               <th style={{ padding: 6, borderBottom: '1px solid var(--line)' }}>ОГЭ</th>
             </tr>
           </thead>
@@ -1155,7 +1168,7 @@ export function MathAdminAudit() {
             <small>Ответ: <b>{sample.answer}</b> · Подсказок: {sample.hints.length}</small>
           </div>
           <div className="cozy-card" style={{ background: 'var(--surface)' }}>
-            <strong>Контрольное семейство (Holdout):</strong>
+            <strong>Дополнительный учебный шаблон (не закрытый контроль):</strong>
             <p style={{ margin: '6px 0' }}><MathText text={holdoutSample.text} /></p>
             <small>Ответ: <b>{holdoutSample.answer}</b> · Подсказок: {holdoutSample.hints.length}</small>
           </div>

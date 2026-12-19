@@ -1,4 +1,5 @@
 import type { Profile } from '../../model'
+import type { AttemptDetail, BankAttempt } from '../../core/evidence'
 
 export type MathSection =
   | 'Арифметика'
@@ -120,14 +121,14 @@ export interface MathTask {
   skills?: string[]
 }
 
-export interface MathEntry {
+export interface MathEntry extends AttemptDetail {
   at: number
   id: string
   task: string
   template: string
   family?: string
   holdout?: boolean
-  kind: 'practice' | 'diagnostic' | 'fact' | 'session' | 'repair' | 'fluency' | 'proof' | 'cross_repair'
+  kind: 'practice' | 'diagnostic' | 'fact' | 'session' | 'repair' | 'fluency' | 'proof' | 'cross_repair' | 'lesson'
   ok: boolean
   hints: number
   confidence: number
@@ -142,9 +143,12 @@ export interface MathEntry {
 }
 
 export interface MathExamResult {
+  mock?: import('../../core/controlEvidence').MockStamp
   at: number
   mode: 'full' | 'part1' | 'part2' | 'algebra' | 'geometry' | 'practical' | 'mini' | 'failed'
   scores: number[]
+  included?: number[]
+  answered?: number[]
   total: number
   maxTotal: number
   algScore: number
@@ -181,6 +185,8 @@ export interface MathDraft {
   kind: MathEntry['kind']
   value: string
   stepLines: string[]
+  hintBranch?:import('../../core/hintBranch').HintBranch
+  hintTrail?:string[]
   hints: number
   confidence: number
   seconds: number
@@ -218,8 +224,10 @@ export interface Nof1Observation {
 }
 
 export interface MathSubjectState {
+  controlExposures?: import('../../core/controlEvidence').ControlExposure[]
   profile: Profile
   setup: boolean
+  bankAttempts?: BankAttempt[]
   log: MathEntry[]
   exams: MathExamResult[]
   notes: { at: number; id: string; text: string }[]

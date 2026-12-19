@@ -1,10 +1,11 @@
+import {targetedTask} from './targetedTasks'
 /**
  * Параметрический генератор математических задач с обратной генерацией (reverse generation),
  * воспроизводимым seed, 7 уровнями подсказок, динамическими SVG-чертежами и отдельным holdout-набором.
  */
 import { random } from '../../model'
 import type { MathTask } from './types'
-import { findMathTopic } from './curriculum'
+import { findMathTopic,MATH_CUSTOM_ITEMS } from './curriculum'
 
 function pick<T>(rng: () => number, arr: readonly T[]): T {
   return arr[Math.floor(rng() * arr.length)]
@@ -108,6 +109,7 @@ export function generateMathTask(topicId: string, seed: number, difficulty: 1 | 
     ...partial
   })
 
+  if(!holdout&&seed%3===1){const supplied=MATH_CUSTOM_ITEMS.filter(v=>v.topic===topic.id&&v.level===difficulty);if(supplied.length){const v=supplied[Math.floor(seed/3)%supplied.length];return {...mk({template:'custom:'+v.id,family:'custom:'+v.id,text:v.prompt,answer:String(v.answer),numericAnswer:v.answer,answerType:'number',hints:v.hints,steps:v.steps}),id:'custom:'+v.id,source:'Локальные учебные материалы'}}}
   switch (topic.id) {
     // ── QUADRATIC EQUATIONS (Vertical Slice #1) ─────────────────────────────
     case 'quadratic-eq': {
@@ -1130,29 +1132,9 @@ export function generateMathTask(topicId: string, seed: number, difficulty: 1 | 
         }
       }
 
-      // Clean parametric algebra/practical fallback tailored to the topic
-      const a = int(rng, 2, 7), x = int(rng, 2, 8), b = int(rng, 1, 9)
-      const val = a * x + b
-      return mk({
-        template: `${topic.id}-param`,
-        family: holdout ? `${topic.id}-holdout` : `${topic.id}-train`,
-        text: `По теме «${topic.title}»: найди значение выражения ${a}x + ${b} при x = ${x}.`,
-        answer: String(val),
-        numericAnswer: val,
-        answerType: 'number',
-        initialExpression: `${a}*${x} + ${b}`,
-        checkMode: 'expression',
-        hints: sevenHints([
-          `Дано выражение ${a}x + ${b} и значение x = ${x}.`,
-          'Нужно подставить число вместо переменной и вычислить.',
-          'Сначала выполняется умножение, затем сложение.',
-          `${a} · ${x} + ${b}.`,
-          `${a} · ${x} = ${a * x}.`,
-          `${a * x} + ${b} = ${val}.`,
-          `Ответ: ${val}.`
-        ]),
-        steps: [`Подставляем x = ${x}: ${a} · ${x} + ${b} = ${a * x} + ${b} = ${val}.`]
-      })
+      const v=targetedTask(topic.id,int(rng,2,8),int(rng,2,8),int(rng,2,6),holdout)
+      return mk({template:topic.id+'-'+v.label,family:topic.id+'-'+v.label,text:v.prompt,answer:fmtNum(v.answer),numericAnswer:v.answer,answerType:'number',
+        hints:['Что дано? Перечитай числа и обозначения.','Какую величину или номер нужно записать?',v.principle,v.steps[0],v.steps[0],v.steps[1],'Ответ: '+fmtNum(v.answer)],steps:v.steps})
     }
   }
 }

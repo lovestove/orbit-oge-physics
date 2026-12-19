@@ -1,7 +1,10 @@
 /** ОГЭ по физике. Первоисточник и ограничения см. EXAM_SPEC.md. */
 export type ExamResult = {
   at: number;
+  mock?: import('./core/controlEvidence').MockStamp;
   scores: number[];
+  included?: number[];
+  answered?: number[];
   total: number;
   seconds: number;
   variant?: number;

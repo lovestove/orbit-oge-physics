@@ -1,3 +1,6 @@
+import { branchLabels,branchHint,suggestBranch,type HintBranch } from './core/hintBranch'
+import { ConceptLab,hasConceptLab } from './core/ConceptLab'
+import { sessionLimit } from './core/sessionPlan'
 import { useMemo, useState } from 'react'
 import {
   ArrowRight,
@@ -52,9 +55,10 @@ export function LearnTabs({ active }: { active: 'route' | 'theory' | 'map' | 'fo
   )
 }
 
-export function PracticeTabs({ active }: { active: 'practice' | 'missions' | 'review' | 'errors' | 'exam' }) {
+export function PracticeTabs({ active }: { active: 'practice' | 'fipi' | 'missions' | 'review' | 'errors' | 'exam' }) {
   const items = [
     ['practice', 'Задачи'],
+    ['fipi', 'Банк ФИПИ'],
     ['missions', 'Миссии'],
     ['review', 'Повторение'],
     ['errors', 'Ошибки']
@@ -114,6 +118,9 @@ function LessonQuickCheck({ topic }: { topic: Topic }) {
   }, [topic.id])
 
   const choose = (i: number) => {
+    if(picked!==null)return
+    const q=checkItem.q, ok=i===checkItem.correctIdx, task='lesson-choice:'+topic.id+':v1'
+    if(!get().log.some(e=>e.task===task))save({log:[...get().log,{at:Date.now(),id:topic.id,seed:13,task,template:'lesson-choice',kind:'lesson',ok,hints:0,confidence:2,seconds:0,difficulty:1,n:q.number,skipped:false,...(!ok?{error:'Понятие' as const,review:{prompt:q.text,response:String(checkItem.list[i]),expected:String(q.answer),steps:q.steps}}:{})}]})
     setPicked(i)
     if (i === checkItem.correctIdx) playCorrect()
     else playGentle()
@@ -140,7 +147,7 @@ function LessonQuickCheck({ topic }: { topic: Topic }) {
                 ? 'is-miss'
                 : ''
           return (
-            <button key={i} type="button" className={`lesson-check-opt ${cls}`} onClick={() => choose(i)}>
+            <button key={i} type="button" className={`lesson-check-opt ${cls}`} disabled={picked!==null} onClick={() => choose(i)}>
               <span>{formatNum(val)}{checkItem.q.unit ? ` ${checkItem.q.unit}` : ''}</span>
             </button>
           )
@@ -233,7 +240,7 @@ export function Learn({ topic: t }: { topic: Topic }) {
       </section>
 
       {/* Inviting Interactive Experiment */}
-      <details className="lesson-lab-shell" onToggle={e => { if (e.currentTarget.open) set('Опыт') }}>
+      {hasConceptLab(t.id)?<ConceptLab key={t.id} id={t.id}/>:['reaction','text','psychrometer'].includes(t.id)?<p className="pill-note">Эта тема разбирается в примерах ниже. Отдельной интерактивной установки для неё пока нет.</p>:<details className="lesson-lab-shell" onToggle={e => { if (e.currentTarget.open) set('Опыт') }}>
         <summary>
           <span className="lesson-lab-summary-left">
             <span className="lesson-lab-icon"><FlaskConical size={20} /></span>
@@ -245,10 +252,10 @@ export function Learn({ topic: t }: { topic: Topic }) {
           save({ notes: [{ at: Date.now(), id, text }, ...get().notes] })
           emitGame({ id: `lab-note:${id}:${Math.floor(Date.now() / 60000)}`, type: 'experiment_completed', topicId: id })
         }} />
-      </details>
+      </details>}
 
       {/* Interactive Quick Check */}
-      <LessonQuickCheck topic={t} />
+      <LessonQuickCheck key={t.id} topic={t} />
 
       {/* Worked Examples */}
       <section className="stack" style={{ gap: 14 }}>
@@ -294,10 +301,12 @@ export function Solve() {
   if (!d) return <div className="cozy-card"><a href="#practice">Выбрать задание →</a></div>
   const { id, seed, kind, level, checked: c } = d, t = find(id), fact = kind === 'fact', inSession = kind === 'session' || kind === 'diagnostic'
   const q = question(id, seed, level)
-  const totalSteps = inSession && s ? (s.diagnostic ? 5 : Math.ceil(s.minutes / 3)) : 0
+  const branch=d.hintBranch||suggestBranch([...state.log].reverse().find(x=>x.id===id&&!x.ok)?.error)
+  const trail=d.hintTrail||q.hints.slice(0,d.hints)
+  const totalSteps = inSession && s ? sessionLimit('physics', s.minutes, s.diagnostic) : 0
   const update = (patch: Partial<Draft>) => save({ draft: { ...get().draft!, ...patch } })
 
-  function mark(ok: boolean, error?: Entry['error']) {
+  function mark(ok: boolean, error?: Entry['error'], skipped = false) {
     flush()
     const draft = get().draft!
     const prevLogs = get().log.filter(x => x.id === id)
@@ -305,7 +314,8 @@ export function Solve() {
     const hadPrevOk = prevLogs.some(x => x.ok && Date.now() - x.at >= 2 * 86400000)
     const prevSkill = skills(topics, get().log)[id]
 
-    const e: Entry = { at: Date.now(), id, seed, task: fact ? id + '-fact-' + seed % 5 : q.id, template: fact ? 'fact' : q.template, kind, ok, hints: draft.hints, confidence: draft.confidence, seconds: draft.seconds, difficulty: level, n: q.number, error, method: draft.method }
+    const e: Entry = { at: Date.now(), id, seed, task: fact ? id + '-fact-' + seed % 5 : q.id, template: fact ? 'fact' : q.template, kind, ok, hints: draft.hints, confidence: draft.confidence, seconds: draft.seconds, difficulty: level, n: q.number, error, method: draft.method,
+      ...(!fact && !ok ? { skipped, review: { prompt: q.text, response: skipped ? '' : draft.value.slice(0, 1200), expected: [q.answer, q.unit].filter(x => x !== '').join(' '), steps: q.steps } } : {}) }
     save({ draft: { ...draft, checked: e }, log: [...get().log, e] })
 
     const nextSkill = skills(topics, get().log)[id]
@@ -313,7 +323,7 @@ export function Solve() {
       playCorrect()
       if (!draft.hints) {
         emitGame({ id: `sol:${e.at}`, type: 'independent_solution', topicId: id, difficulty: level, template: e.template, at: e.at })
-        if (wasOpenError) emitGame({ id: `repair:${id}:${e.at}`, type: 'misconception_resolved', topicId: id, at: e.at })
+        if (!fact && wasOpenError && !unresolved(get().log).some(x => x.id === id)) emitGame({ id: `repair:${id}:${e.at}`, type: 'misconception_resolved', topicId: id, at: e.at })
         if (hadPrevOk) emitGame({ id: `retain:${id}:${calendar(e.at)}`, type: 'knowledge_retained', topicId: id, at: e.at })
       } else {
         emitGame({ id: `asst:${e.at}`, type: 'assisted_solution', topicId: id, difficulty: level, at: e.at })
@@ -362,7 +372,7 @@ export function Solve() {
       <section className="cozy-card stack solve-card">
         <div className="row">
           <span className="pill-soft">{fact ? 'По памяти' : kind === 'diagnostic' ? 'Без подсказок' : t.title}</span>
-          {!fact && <small>№ {q.number} ОГЭ · Уровень {level}</small>}
+          {!fact && <small>Навык к № {q.number} ОГЭ · уровень {level}</small>}
         </div>
 
         {fact ? (
@@ -403,18 +413,19 @@ export function Solve() {
                       <button type="button" key={v} aria-pressed={i + 1 === d.confidence} onClick={() => update({ confidence: i + 1 })}>{v}</button>
                     ))}
                   </div>
+                  {kind!=='diagnostic'&&<label>Что подсказать?<select value={branch} onChange={e=>update({hintBranch:e.target.value as HintBranch})}>{Object.entries(branchLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>}
                   <div className="flex">
                     <button className="primary">Проверить</button>
                     {kind !== 'diagnostic' && d.hints < 7 && (
-                      <button type="button" onClick={() => { update({ hints: d.hints + 1 }); playTap() }}><Lightbulb size={18} />Подсказка {d.hints + 1}/7</button>
+                      <button type="button" onClick={() => { update({ hints: d.hints + 1,hintTrail:[...trail,branchHint(q,branch,d.hints+1)] }); playTap() }}><Lightbulb size={18} />Подсказка {d.hints + 1}/7</button>
                     )}
-                    <button type="button" onClick={() => mark(false, 'Неясно')}>Не знаю</button>
+                    <button type="button" onClick={() => mark(false, 'Неясно', true)}>Не знаю</button>
                   </div>
                 </>
               )}
             </form>
-            {!c && q.hints.slice(0, d.hints).map((h, i) => (
-              <div key={i} className="hint-card"><b className="accent">{i + 1}. {hintNames[i]}</b><p style={{ margin: '4px 0 0' }}><MathText text={h} /></p></div>
+            {!c && trail.map((h, i) => (
+              <div key={i} className="hint-card"><b className="accent">Подсказка {i + 1}</b><p style={{ margin: '4px 0 0' }}><MathText text={h} /></p></div>
             ))}
           </>
         )}
@@ -460,7 +471,7 @@ export function Summary() {
   const { session: s, log } = useData()
   const game = getGame()
   if (!s) return <a href="#today">На главную</a>
-  const entries = log.slice(s.base, s.base + s.count)
+  const entries = log.slice(s.base).filter(e => e.kind === 'session' || e.kind === 'diagnostic').slice(0, s.count)
   const solo = entries.filter(e => e.ok && !e.hints).length
   return (
     <section className="narrow stack">
@@ -480,7 +491,8 @@ export function Summary() {
         ))}
       </div>
       <div className="flex">
-        <a href="#today" className="btn primary">На мою планету</a>
+        <a href="#stats" className="btn primary">Мой прогресс</a>
+        <a href="#today" className="btn">На мою планету</a>
         <a href="#theory" className="btn">Атлас миров</a>
       </div>
     </section>
@@ -571,15 +583,15 @@ export function Browse({ page }: { page: keyof typeof labels }) {
               <div className="practice-banner">
                 <div>
                   <strong>Нужны задания в реальном формате ОГЭ?</strong>
-                  <small>Открой банк заданий по любому номеру №1–22 или начни один из 15 полных вариантов.</small>
+                  <small>Открой упражнения по №1–22. Для проверки готовности есть отдельные незнакомые контрольные работы.</small>
                 </div>
                 <div className="flex">
                   <a className="btn primary" href="#exam/bank">Задания № 1–22</a>
-                  <a className="btn" href="#exam">15 вариантов ОГЭ</a>
+                  <a className="btn" href="#exam">Учебные варианты и контроль</a>
                 </div>
               </div>
               <div className="flex">
-                <button className="primary" onClick={() => start(true, 10)}>Диагностика</button>
+                <button className="primary" onClick={() => start(true)}>Диагностика</button>
                 <a className="btn" href="#missions">Игровые миссии →</a>
                 {state.draft && !state.draft.checked && <a className="btn" href="#solve">Вернуться к задаче</a>}
               </div>

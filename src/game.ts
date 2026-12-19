@@ -75,6 +75,7 @@ export interface GameEvent {
   template?: string
   at?: number
   score?: number
+  maxScore?: number
 }
 
 export interface RewardToast {
@@ -273,7 +274,7 @@ export function applyGameEvent(prev: GameState, ev: GameEvent): { game: GameStat
     case 'exam_completed':
       xp = 90 + Math.round((ev.score || 0) * 1.5)
       stardust = 70 + Math.round((ev.score || 0) * 1.2)
-      title = 'Пробник завершён'; detail = `Результат сохранён: ${ev.score ?? 0} из 39`
+      title = 'Пробник завершён'; detail = `Результат сохранён: ${ev.score ?? 0} из ${ev.maxScore ?? 39}`
       break
     case 'personal_record':
       xp = 28; stardust = 25; title = 'Личный рекорд!'; detail = 'Новый лучший результат'

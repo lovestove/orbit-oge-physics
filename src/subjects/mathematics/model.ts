@@ -1,3 +1,4 @@
+import { comparableControls,predictionTopics } from '../../core/controlEvidence'
 /**
  * Цифровая модель ученицы, поиск первопричин ошибок, адаптивный планировщик,
  * вероятностный прогноз Монте-Карло (с учётом обязательного минимума геометрии ≥ 2)
@@ -72,9 +73,9 @@ export function estimateMathSkill(log: MathEntry[], now = Date.now()): MathSkill
 
   for (const e of log) {
     const fresh = !seen.has(e.task), delayed = e.at - last >= day * 0.7
-    const weight = (fresh ? 1 : 0.25) * (delayed ? 1 : 0.65)
-    const solo = e.ok && !e.hints
-    if (e.holdout) {
+    const weight = (fresh ? 1 : 0.25) * (delayed ? 1 : 0.65) * (e.kind==='lesson'?0.22:1)
+    const solo = e.ok && !e.hints && e.kind!=='lesson'
+    if (e.holdout && e.family?.startsWith('verified-control:')) {
       holdoutCount++
       if (solo) holdoutOk++
     }
@@ -86,12 +87,12 @@ export function estimateMathSkill(log: MathEntry[], now = Date.now()): MathSkill
     }
     if (solo) {
       independent++
-      const fam = e.family || e.template
+      const fam = e.template // the same structure with different seed or pool label is not transfer
       if (fresh && families.size && !families.has(fam)) transfer++
       dates.add(calendar(e.at))
       families.add(fam)
     }
-    stability = clamp(stability * (solo ? (delayed && fresh ? 2.2 : 1.15) : e.ok ? 0.9 : 0.55), 0.5, 90)
+    if(e.kind!=='lesson') stability = clamp(stability * (solo ? (delayed && fresh ? 2.2 : 1.15) : e.ok ? 0.9 : 0.55), 0.5, 90)
     last = e.at
     seen.add(e.task)
     seconds += e.seconds
@@ -109,7 +110,7 @@ export function estimateMathSkill(log: MathEntry[], now = Date.now()): MathSkill
     last,
     due: Boolean(count) && age >= stability,
     next: last + stability * day,
-    mastered: p >= 0.67 && dates.size >= 2 && seen.size >= 3 && independent >= 3 && (transfer > 0 || holdoutOk > 0),
+    mastered: (!log.some(e=>e.id==='geometry-proofs')||log.some(e=>e.kind==='proof'&&e.ok&&!e.hints)) && p >= 0.67 && dates.size >= 2 && seen.size >= 3 && independent >= 3 && (transfer > 0 || holdoutOk > 0),
     seconds: seconds / (count || 1),
     hints: hints / (count || 1),
     confidence: confidence / (count || 1),
@@ -132,7 +133,7 @@ export function mathSkills(log: MathEntry[], now = Date.now(), factsOnly = false
 export function unresolvedMath(log: MathEntry[]): MathEntry[] {
   const open = new Map<string, MathEntry>()
   for (const e of log) {
-    if (e.kind === 'fact') continue
+    if (e.kind === 'fact' || e.kind==='lesson') continue
     if (!e.ok) open.set(e.id, e)
     else if (!e.hints && open.get(e.id)?.task !== e.task) open.delete(e.id)
   }
@@ -221,7 +222,8 @@ export function rankMath(state: MathSubjectState, now = Date.now(), diagnostic =
   const model = mathSkills(log, now)
   const recent = log.slice(-4)
   const remaining = daysLeft(profile, now) ?? 150
-  const lastExam = exams.at(-1)
+  // Other modes store a full-length zero-padded array, not full-paper evidence.
+  const lastExam = exams.filter(x => x.mode === 'full').at(-1)
   const rush = 1 - clamp(remaining / 120)
   const goalMult = profile.goal === 5 ? 1 : profile.goal === 4 ? 0.72 : 0.42
   const geoTopicsMastered = MATH_TOPICS.filter(t => t.isGeometry && model[t.id].p >= 0.65).length
@@ -290,6 +292,8 @@ export function rankMath(state: MathSubjectState, now = Date.now(), diagnostic =
  * корреляцию ошибок внутри блоков, самостоятельность и честную неопределённость.
  */
 export interface MathForecast {
+  median: number
+  controlCount: number
   reliable: boolean
   dataPoints: number
   range: [number, number]
@@ -302,13 +306,14 @@ export interface MathForecast {
 }
 
 export function forecastMath(state: MathSubjectState, now = Date.now()): MathForecast | null {
-  const model = mathSkills(state.log, now)
+  const available=state.log.filter(e=>e.at<=now&&e.kind!=='lesson')
+  const model = mathSkills(available, now)
   const touched = Object.values(model).filter(s => s.count > 0).length
-  const lastExams = state.exams.filter(x => x.mode === 'full').slice(-3)
-  if (touched < 5 && !lastExams.length) return null
+  const lastExams = comparableControls(state.exams,mathExamSpec.max,now).slice(-3)
+  if (predictionTopics(available) < 10) return null
 
   const reliable = touched >= 10 && lastExams.length >= 1
-  const rng = random(state.log.length * 31 + lastExams.length * 17 + 7)
+  const rng = random(available.length * 31 + lastExams.length * 17 + 7)
 
   const candidates = mathExamSpec.tasks.map(task => {
     const linked = MATH_TOPICS.filter(t => t.numbers.includes(task.n))
@@ -369,7 +374,8 @@ export function forecastMath(state: MathSubjectState, now = Date.now()): MathFor
 
   return {
     reliable,
-    dataPoints: touched + lastExams.length * 5,
+    median: mid, controlCount: lastExams.length,
+    dataPoints: available.filter(e=>e.kind!=='fact').length + lastExams.length,
     range: [totals[Math.floor(N * 0.1)], totals[Math.floor(N * 0.9)]],
     geoRange: [geos[Math.floor(N * 0.1)], geos[Math.floor(N * 0.9)]],
     geoPassProbability: Math.round((geoPassed / N) * 100),

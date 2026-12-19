@@ -1,3 +1,11 @@
+import {extraLab} from './trainingLab17'
+import {extraPhysicsBank} from './physicsTransferDrills'
+import {CoveragePanel} from './core/CoveragePanel'
+import { holdoutForms } from './holdoutPhysics'
+import { beginMock } from './core/startMock'
+import { ControlChooser, MockComparison } from './core/ControlPanel'
+import { subjectBank, OPEN_BANK, exposureLabel, completeMock, countControlByDefault, type MockStamp } from './core/controlEvidence'
+import { physicsGrade, physicsThresholds, referenceScale } from './core/grades'
 import { useEffect, useState } from "react";
 import {
   ChevronLeft,
@@ -19,7 +27,7 @@ import {
   scoreShort,
 } from "./examSpec";
 import { type Question, labQuestion, paper } from "./examPaper";
-import { notifyExtrasChanged } from "./store";
+import { get, notifyExtrasChanged, recordBankAttempt,selfScoreBank } from "./store";
 import "./exam.css";
 import { MathText } from "./core/MathText";
 
@@ -32,14 +40,14 @@ type Props = {
 };
 
 function ogeGrade(score: number) {
-  if (score >= 35) return { grade: 5, cls: "g5" };
-  if (score >= 23) return { grade: 4, cls: "g4" };
-  if (score >= 11) return { grade: 3, cls: "g3" };
-  return { grade: 2, cls: "g2" };
+  const grade = physicsGrade(score);
+  return { grade, cls: "g" + grade };
 }
 const draftKey = "orbit.exam.v1",
   journalKey = "orbit.lab17.v1";
 interface Draft {
+  mock?: MockStamp;
+  fullAttempt?:boolean;
   version: string;
   variant: number;
   started: number;
@@ -107,11 +115,17 @@ function validDraft(d: Draft, spec: Spec): d is Draft {
     )
   );
 }
-function makeDraft(spec: Spec, variant: number): Draft {
+function questionsFor(d:Draft,spec:Spec):Question[] {
+  if(d.mock?.source!=='holdout')return paper(d.variant,spec)
+  const form=holdoutForms.find(f=>f.id===d.mock!.formId)
+  if(!form)throw Error('Не найдена версия контрольной работы')
+  return form.questions
+}
+function makeDraft(spec: Spec, variant: number, mock:MockStamp): Draft {
   return {
-    variant,
+    variant, mock,
     version: spec.version,
-    started: Date.now(),
+    started:mock.openedAt,
     index: 0,
     marks: [],
     answers: spec.tasks.map((t) => fields(t.n).map(() => "")),
@@ -248,13 +262,13 @@ function Plot({ table }: { table: string[][] }) {
 }
 
 function Diagram({ q }: { q: Question }) {
-  if (!q.reading) return null;
+  if (!q.reading || 'family' in q) return null;
   return (
     <svg
       className="ex-scale"
       viewBox="0 0 300 168"
       role="img"
-      aria-label={"Схема опыта. " + q.solution}
+      aria-label="Схема установки для разбора опыта"
     >
       <g
         fill="none"
@@ -327,7 +341,7 @@ function Prompt({ q }: { q: Question }) {
   return (
     <>
       <p className="ex-prompt">{q.prompt}</p>
-      {q.table?.length === 2 && <Plot table={q.table} />}
+      {q.table?.length === 2 && q.table.every(row=>row.length>1&&row.slice(1).every(v=>v.trim()!==''&&Number.isFinite(Number(v)))) && <Plot table={q.table} />}
       {q.table && (
         <table>
           <tbody>
@@ -437,6 +451,7 @@ function Solution({
           Эталон · {q.key.replace(".", ",")} {q.unit}
         </b>
         <Diagram q={q} />
+        {'checkpoints' in q&&Array.isArray(q.checkpoints)&&<ul>{q.checkpoints.map((c:string)=><li key={c}>{c}</li>)}</ul>}
         <p><MathText text={q.solution} /></p>
       </div>
       {comparison && <p>{comparison}</p>}
@@ -486,7 +501,7 @@ function Reference({ spec }: { spec: Spec }) {
 
 type Note = { at: number; title: string; body: string[] };
 function Lab({ back, spec }: { back: () => void; spec: Spec }) {
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(0),[sample,setSample]=useState(0);
   const [answers, setAnswers] = useState(fields(17).map(() => ""));
   const [shown, show] = useState(false);
   const [real, setReal] = useState("");
@@ -503,7 +518,7 @@ function Lab({ back, spec }: { back: () => void; spec: Spec }) {
         )
       : [];
   });
-  const q = index === 3 ? undefined : labQuestion(index);
+  const q = index === 3 ? undefined : index>=4?extraLab(index,sample):labQuestion(index,sample);
   const save = () => {
     const next = [
       { at: Date.now(), title: real.trim(), body: answers },
@@ -531,7 +546,7 @@ function Lab({ back, spec }: { back: () => void; spec: Spec }) {
         <select
           value={index}
           onChange={(e) => {
-            setIndex(Number(e.target.value));
+            setIndex(Number(e.target.value));setSample(0);
             show(false);
             setAnswers(fields(17).map(() => ""));
             setMessage("");
@@ -542,6 +557,9 @@ function Lab({ back, spec }: { back: () => void; spec: Spec }) {
             "Жёсткость пружины",
             "Момент силы",
             "Записать реальный опыт",
+            "Набор 1 · выталкивающая сила",
+            "Набор 4 · оптическое увеличение",
+            "Набор 3 · исследование зависимости",
           ].map((t, i) => (
             <option key={i} value={i}>
               {t}
@@ -568,6 +586,7 @@ function Lab({ back, spec }: { back: () => void; spec: Spec }) {
       ) : (
         <Prompt q={q} />
       )}
+      {q&&<button type="button" onClick={()=>{setSample(v=>(v+1)%5);show(false);setAnswers(fields(17).map(()=>''))}}>Другие учебные измерения</button>}
       <Inputs q={q} n={17} answers={answers} change={setAnswers} />
       {!q ? (
         <>
@@ -614,13 +633,13 @@ function Lab({ back, spec }: { back: () => void; spec: Spec }) {
   );
 }
 
-function ExamTaskBank({ spec }: { spec: Spec }) {
+function ExamTaskBank({ spec, initialNumber = 1 }: { spec: Spec; initialNumber?: number }) {
   const [partFilter, setPart] = useState<"all" | "1" | "2">("all");
   const [secFilter, setSec] = useState<number>(0);
-  const [taskIdx, setTaskIdx] = useState(0);
+  const [taskIdx, setTaskIdx] = useState(initialNumber - 1);
   const [variant, setVariant] = useState(1);
   const [answers, setAnswers] = useState<string[]>(() =>
-    fields(1).map(() => ""),
+    fields(initialNumber).map(() => ""),
   );
   const [checked, setChecked] = useState<null | {
     score?: number;
@@ -640,17 +659,21 @@ function ExamTaskBank({ spec }: { spec: Spec }) {
     visibleTasks[0] ||
     spec.tasks[0];
   const n = activeTask.n;
-  const q = paper(variant, spec)[n - 1];
+  const additions=extraPhysicsBank[n]||[],extra=variant>=1000?additions[variant-1000]:undefined
+  const q:Question = extra||paper(variant>=1000?1:variant, spec)[n - 1];
+  const bankVersion=extra?spec.version+'.bank2':spec.version
+  const savedAnswer=get().bankAttempts?.find(x=>x.n===n&&x.variant===variant&&x.version===bankVersion)
+  useEffect(()=>{setAnswers(fields(n).map(()=>""));setChecked(null);setVariant(v=>v>=1000?1:v)},[n]);
   const form = "АБВ"[(variant - 1) % 3];
   const setNum = Math.floor((variant - 1) / 3) + 1;
 
   const pickTask = (nextN: number) => {
-    setTaskIdx(nextN - 1);
+    setTaskIdx(nextN - 1);if(variant>=1000)setVariant(1);
     setAnswers(fields(nextN).map(() => ""));
     setChecked(null);
   };
   const pickVariant = (v: number) => {
-    const clamped = Math.max(1, Math.min(15, v));
+    const clamped = v>=1000&&additions[v-1000]?v:Math.max(1, Math.min(15, v));
     setVariant(clamped);
     setAnswers(fields(n).map(() => ""));
     setChecked(null);
@@ -659,8 +682,11 @@ function ExamTaskBank({ spec }: { spec: Spec }) {
   const checkAnswer = () => {
     if (n <= 16) {
       const score = scoreShort(activeTask, answers[0] || "", q.key);
+      recordBankAttempt('physics', { at:Date.now(), n, variant, version:extra?spec.version+'.bank2':spec.version, pts:score, max:activeTask.max, response:(answers[0] || '').trim().slice(0,1200), expected:q.key });
       setChecked({ score, max: activeTask.max, shown: true });
     } else {
+      const response=answers.map(x=>x.trim()).filter(Boolean).join('\n').slice(0,1200)
+      recordBankAttempt('physics',{at:Date.now(),n,variant,version:bankVersion,pts:0,max:activeTask.max,response,expected:q.key,assessment:response?'awaiting_self':'seen'})
       setChecked({ max: activeTask.max, shown: true });
     }
   };
@@ -671,9 +697,9 @@ function ExamTaskBank({ spec }: { spec: Spec }) {
         <div className="row">
           <div>
             <h2 style={{ margin: 0 }}>Банк заданий по № 1–22</h2>
+            <p>Это задания авторов ORBIT, не копия банка ФИПИ. <a href="#fipi">Оригиналы ФИПИ и мои отметки</a> · <a href={subjectBank.physics} target="_blank" rel="noreferrer">Открыть официальный банк ФИПИ · физика</a> · <a href={OPEN_BANK} target="_blank" rel="noreferrer">Все предметы</a>.</p>
             <small>
-              Реальные задания из всех 15 вариантов ОГЭ. Выбери номер, решай и
-              сверяй с разбором ФИПИ.
+              Авторские тренировочные задания по формату ОГЭ. Числовые версии не равны новым типам задач. Контрольные работы сюда не входят.
             </small>
           </div>
           <div className="flex">
@@ -761,12 +787,12 @@ function ExamTaskBank({ spec }: { spec: Spec }) {
           <div className="stack" style={{ gap: 6 }}>
             <div className="row">
               <small>
-                Вариант №{variant} · Форма {form} · Набор {setNum}
+                {extra?'Дополнительное семейство · задача '+(variant-999):'Вариант №'+variant+' · Форма '+form+' · Набор '+setNum}
               </small>
               <div className="flex">
                 <button
                   type="button"
-                  disabled={variant <= 1}
+                  disabled={variant <= 1||!!extra}
                   onClick={() => pickVariant(variant - 1)}
                 >
                   <ChevronLeft size={15} /> Предыдущий
@@ -794,6 +820,7 @@ function ExamTaskBank({ spec }: { spec: Spec }) {
             </div>
           </div>
 
+          {!!additions.length&&<div className="stack" style={{gap:6}}><b>Дополнительные семейства для №{n}</b><small>Новые постановки, а не замена чисел. В закрытый контроль не входят.</small><div className="flex">{additions.map((x,i)=><button type="button" key={x.family} aria-pressed={variant===1000+i} onClick={()=>pickVariant(1000+i)}>Новая постановка {i+1}</button>)}</div></div>}
           <div style={{ borderTop: "1px solid var(--line)", paddingTop: 12 }}>
             <Prompt q={q} />
             <p className="ex-meta">{activeTask.rules}</p>
@@ -815,7 +842,7 @@ function ExamTaskBank({ spec }: { spec: Spec }) {
             </button>
             <button
               type="button"
-              onClick={() => pickVariant((variant % 15) + 1)}
+              onClick={() => pickVariant(variant<15?variant+1:!additions.length?1:variant===15?1000:variant-999<additions.length?variant+1:1)}
             >
               Другой вариант →
             </button>
@@ -859,9 +886,10 @@ function ExamTaskBank({ spec }: { spec: Spec }) {
 
               {n >= 17 && (
                 <details open>
-                  <summary>Критерии оценивания ФИПИ ({activeTask.max} б.)</summary>
+                  <summary>Учебная самопроверка по формату ФИПИ ({activeTask.max} б.)</summary>
+                  {savedAnswer?.assessment==='awaiting_self'?<><p>Твой ответ до открытия эталона: {savedAnswer.response}</p><div className="flex">{Array.from({length:activeTask.max+1},(_,pts)=><button key={pts} onClick={()=>selfScoreBank('physics',n,variant,bankVersion,pts)}>Записать {pts} б.</button>)}</div></>:savedAnswer?.assessment==='self'?<p>Первичная самооценка сохранена: {savedAnswer.pts}/{savedAnswer.max} б.</p>:<small>Разбор открыт без ответа; это не оценивается как попытка.</small>}
                   <ol start={0}>
-                    {rubric(n).map((text) => (
+                    {(q.checkpoints||rubric(n)).map((text) => (
                       <li key={text}>{text}</li>
                     ))}
                   </ol>
@@ -876,6 +904,8 @@ function ExamTaskBank({ spec }: { spec: Spec }) {
 }
 
 export function Exam({ onFinish, results, spec, initialView }: Props) {
+  const bankRoute = /^bank(?:-(\d+))?$/.exec(initialView || "");
+  const bankNumber = Math.max(1, Math.min(spec.tasks.length, Number(bankRoute?.[1]) || 1));
   const [d, setDraft] = useState<Draft | null>(() => {
     const stored = read(draftKey);
     return validDraft(stored, spec) ? stored : null;
@@ -883,7 +913,7 @@ export function Exam({ onFinish, results, spec, initialView }: Props) {
   const [home, setHome] = useState(!d || Boolean(d.saved));
   const [lab, setLab] = useState(initialView === "lab17");
   const [tab, setTab] = useState<"variants" | "bank">(
-    initialView === "bank" ? "bank" : "variants",
+    bankRoute ? "bank" : "variants",
   );
   const [variant, setVariant] = useState((results.length % 15) + 1);
   const [now, setNow] = useState(Date.now);
@@ -891,7 +921,7 @@ export function Exam({ onFinish, results, spec, initialView }: Props) {
   const [confirming, confirm] = useState(false);
 
   useEffect(() => {
-    if (initialView === "bank") {
+    if (bankRoute) {
       setLab(false);
       setTab("bank");
       setHome(true);
@@ -900,8 +930,11 @@ export function Exam({ onFinish, results, spec, initialView }: Props) {
     }
   }, [initialView]);
 
-  const startVariant = (v: number) => {
-    const draft = makeDraft(spec, v);
+  const startVariant = (v: number, protectedIndex?:number, familiar=false) => {
+    if(d&&!d.stopped&&home) return
+    const form=protectedIndex===undefined?null:holdoutForms[protectedIndex]
+    const mock=beginMock('physics',form?.id||'physics-practice-'+v,Boolean(form),familiar)
+    const draft = makeDraft(spec, v, mock);
     setVariant(v);
     setNow(draft.started);
     persist(draft);
@@ -924,13 +957,14 @@ export function Exam({ onFinish, results, spec, initialView }: Props) {
     }
   };
   const finish = (draft: Draft) => {
-    const qs = paper(draft.variant, spec);
+    const qs = questionsFor(draft,spec);
     const scores = draft.answers.map((a, i) =>
       i < 16 ? scoreShort(spec.tasks[i], a[0], qs[i].key) : empty(a) ? 0 : null,
     );
     const first = scores.indexOf(null);
     persist({
       ...draft,
+      mock:completeMock(draft.mock,draft.fullAttempt??countControlByDefault(draft.answers.filter(a=>!empty(a)).length,spec.tasks.length,Date.now()-draft.started,spec.minutes*60000)),
       stopped: Math.min(Date.now(), draft.started + spec.minutes * 60000),
       scores,
       index: Math.max(0, first),
@@ -974,7 +1008,7 @@ export function Exam({ onFinish, results, spec, initialView }: Props) {
           <div>
             <h1>Экзаменационный центр ОГЭ</h1>
             <p className="ex-meta" style={{ margin: "2px 0 0" }}>
-              Физика {spec.year} · Спецификация {spec.version} · 15 полных вариантов и банк заданий №1–22
+              Физика {spec.year} · Спецификация {spec.version} · учебный банк №1–22 и отдельные контрольные работы
             </p>
           </div>
         </div>
@@ -1009,11 +1043,13 @@ export function Exam({ onFinish, results, spec, initialView }: Props) {
         </div>
 
         {tab === "bank" ? (
-          <ExamTaskBank spec={spec} />
+          <ExamTaskBank spec={spec} initialNumber={bankNumber} />
         ) : (
           <>
+            <ControlChooser forms={holdoutForms} exposures={get().controlExposures} results={results} disabled={!!d&&!d.stopped} start={(i,seen)=>startVariant(i+1,i,seen)} />
+            <CoveragePanel extra={extraPhysicsBank} training={()=>Array.from({length:15},(_,i)=>paper(i+1,spec))} controls={holdoutForms.map(x=>x.questions)}/>
             <section className="panel" style={{ margin: 0 }}>
-              <h2 style={{ margin: "0 0 6px" }}>Пробный экзамен</h2>
+              <h2 style={{ margin: "0 0 6px" }}>Тренировочный пробный экзамен</h2>
               <div className="ex-spec-chips">
                 <span className="ex-spec-chip">
                   <ListChecks size={16} /> {spec.tasks.length} задания
@@ -1023,13 +1059,13 @@ export function Exam({ onFinish, results, spec, initialView }: Props) {
                 </span>
                 <span className="ex-spec-chip">До {spec.max} баллов</span>
               </div>
-              <div className="ex-grade-bar" aria-label="Шкала перевода баллов ФИПИ">
-                <span className="grade-pill g3">«3» от 11 б.</span>
-                <span className="grade-pill g4">«4» от 23 б.</span>
-                <span className="grade-pill g5">«5» от 35 б.</span>
+              <div className="ex-grade-bar" aria-label="Ориентир по рекомендациям 2026 года">
+                <span className="grade-pill g3">«3» от {physicsThresholds[3]} б.</span>
+                <span className="grade-pill g4">«4» от {physicsThresholds[4]} б.</span>
+                <span className="grade-pill g5">«5» от {physicsThresholds[5]} б.</span>
               </div>
               <p>
-                Авторский вариант по структуре ФИПИ. Для №17 подготовь лист бумаги,
+                Шкала отметок: <a href={referenceScale} target="_blank" rel="noreferrer">рекомендации на 2026 год</a>, для 2027 года это ориентир. Авторский вариант по структуре ФИПИ. Для №17 подготовь лист бумаги,
                 для расчётов — калькулятор. После сдачи проверь №17–22 по эталонам.
               </p>
               <label>
@@ -1042,7 +1078,7 @@ export function Exam({ onFinish, results, spec, initialView }: Props) {
                     <option key={j} value={j + 1}>
                       №{j + 1} · Форма {"АБВ"[j % 3]} · Набор{" "}
                       {Math.floor(j / 3) + 1}
-                      {results.some((x) => x.variant === j + 1) ? " · пройден" : ""}
+                      {results.some((x) => x.mock?.source!=='holdout' && x.variant === j + 1) ? " · пройден" : ""}
                     </option>
                   ))}
                 </select>
@@ -1074,9 +1110,9 @@ export function Exam({ onFinish, results, spec, initialView }: Props) {
 
             <section className="stack" style={{ gap: 10 }}>
               <div className="row">
-                <h3 style={{ margin: 0 }}>Все 15 вариантов ОГЭ</h3>
+                <h3 style={{ margin: 0 }}>15 тренировочных вариантов ОГЭ</h3>
                 <small>
-                  Пройдено: {new Set(results.map((r) => r.variant)).size} из 15
+                  Пройдено: {new Set(results.filter(r=>r.mock?.source!=='holdout').map((r) => r.variant)).size} из 15
                 </small>
               </div>
               <div className="exam-variants-grid">
@@ -1084,7 +1120,7 @@ export function Exam({ onFinish, results, spec, initialView }: Props) {
                   const vNum = j + 1;
                   const form = "АБВ"[j % 3];
                   const setNum = Math.floor(j / 3) + 1;
-                  const attempts = results.filter((r) => r.variant === vNum);
+                  const attempts = results.filter((r) => r.mock?.source!=='holdout' && r.variant === vNum);
                   const best = attempts.length
                     ? Math.max(...attempts.map((a) => a.total))
                     : null;
@@ -1133,13 +1169,14 @@ export function Exam({ onFinish, results, spec, initialView }: Props) {
                     return (
                       <details key={r.at}>
                         <summary>
-                          {new Date(r.at).toLocaleDateString("ru")} · Вариант №
+                          {new Date(r.at).toLocaleDateString("ru")} · {r.mock?.source==='holdout'?'Контроль':'Вариант'} №
                           {r.variant || "—"} · {r.total}/{spec.max} · оценка «
                           {gi.grade}»
                         </summary>
                         <p className="ex-meta">
                           С учётом самопроверки · {clock(r.seconds)}
                         </p>
+                        <MockComparison result={r}/>
                         <div className="ex-grid">
                           {r.scores.map((s, j) => (
                             <span key={j}>
@@ -1162,7 +1199,7 @@ export function Exam({ onFinish, results, spec, initialView }: Props) {
   const i = d.index,
     n = i + 1,
     t = spec.tasks[i],
-    q = paper(d.variant, spec)[i];
+    q = questionsFor(d,spec)[i];
   const count = d.answers.filter((a) => !empty(a)).length;
   const review = Boolean(d.stopped),
     marked = d.marks.includes(i);
@@ -1173,9 +1210,11 @@ export function Exam({ onFinish, results, spec, initialView }: Props) {
     const at = d.stopped;
     onFinish({
       at,
-      variant: d.variant,
+      variant: d.variant, mock:d.mock,
       total,
       scores: d.scores.map((x) => x ?? 0),
+      included: spec.tasks.map(t => t.n),
+      answered: spec.tasks.filter((t, i) => !empty(d.answers[i]) || (d.scores[i] ?? 0) > 0).map(t => t.n),
       seconds: Math.max(0, Math.floor((at - d.started) / 1000)),
       version: d.version,
     });
@@ -1186,8 +1225,9 @@ export function Exam({ onFinish, results, spec, initialView }: Props) {
   return (
     <div className="ex">
       {message && <p role="alert">{message}</p>}
+      {!review&&<small>{exposureLabel(d.mock)}</small>}
       <div className="ex-status">
-        <b>Вариант №{d.variant}</b>
+        <b>{d.mock?.source==='holdout'?'Контроль':'Вариант'} №{d.variant}</b>
         {review ? (
           <b>
             {d.saved ? "Итог" : "Набрано"} · {total} / {spec.max}
@@ -1210,6 +1250,7 @@ export function Exam({ onFinish, results, spec, initialView }: Props) {
               : "Ответы зафиксированы. Сравни решения с эталонами."}{" "}
             №17–22 оцениваешь ты. Итог учебный.
           </p>
+          {d.saved && <MockComparison result={{mock:d.mock,total,answered:spec.tasks.filter((_,j)=>!empty(d.answers[j])).map(t=>t.n)}}/>}
           {d.saved ? (
             <button onClick={() => setHome(true)}>К пробникам</button>
           ) : pending ? (
@@ -1365,6 +1406,7 @@ export function Exam({ onFinish, results, spec, initialView }: Props) {
           {confirming ? (
             <>
               <h3>Сдать ответы?</h3>
+              {d.mock?.source==='holdout'&&d.mock.exposure==='first'&&<label><input type="checkbox" checked={d.fullAttempt??countControlByDefault(count,spec.tasks.length,now-d.started,spec.minutes*60000)} onChange={e=>change({fullAttempt:e.target.checked})}/> Это была полноценная самостоятельная попытка. Учесть в прогнозе даже пропуски.</label>}
               <p>
                 Без ответа · {spec.tasks.length - count}. Отмечено ·{" "}
                 {d.marks.length}. После сдачи редактирование закроется.

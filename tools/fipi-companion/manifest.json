@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "ORBIT · номер из открытого банка ФИПИ",
+  "version": "1.0.0",
+  "description": "Передаёт только выделенный номер задания или группы в локальный ORBIT по явной команде.",
+  "permissions": [
+    "contextMenus"
+  ],
+  "background": {
+    "service_worker": "worker.js",
+    "type": "module"
+  }
+}

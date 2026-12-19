@@ -1,0 +1,42 @@
+.fipi-page{max-width:720px;margin-inline:auto;gap:16px;padding-bottom:28px}
+.fipi-hero{padding:clamp(22px,5vw,38px);border:1px solid var(--line);border-radius:24px;background:linear-gradient(120deg,var(--accent-soft,var(--surface)),var(--surface));display:grid;justify-items:start;gap:13px;overflow-wrap:anywhere}
+.fipi-kicker{display:inline-flex;align-items:center;gap:7px;font-weight:730;color:var(--accent);font-size:.88rem}
+.fipi-hero h1,.fipi-card h2,.fipi-section-head p,.fipi-hero p,.fipi-card p{margin:0}
+.fipi-hero h1{font-size:clamp(1.7rem,5.25vw,2.65rem);line-height:1.08;letter-spacing:-.035em}
+.fipi-hero p{max-width:51ch;line-height:1.5}
+.fipi-hero small,.fipi-section-head p,.fipi-foot,.fipi-list small,.fipi-empty,.fipi-note{color:var(--muted);line-height:1.45}
+.fipi-page a.fipi-primary,.fipi-page a.fipi-secondary,.fipi-page button.fipi-secondary{display:inline-flex;align-items:center;gap:7px;min-height:41px;padding:8px 14px;border-radius:12px;font-weight:740;text-decoration:none}
+.fipi-page a.fipi-primary{background:var(--accent-deep,#38357a);color:#fff;border:1px solid transparent}
+.fipi-page a.fipi-secondary,.fipi-page button.fipi-secondary{color:var(--text);border:1px solid var(--line);background:var(--surface)}
+:root[data-theme=dark] .fipi-page a.fipi-primary{color:#19172e}
+.fipi-page a:focus-visible,.fipi-page button:focus-visible,.fipi-page select:focus-visible,.fipi-page input:focus-visible,.fipi-page summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.fipi-card{display:grid;gap:14px;padding:clamp(16px,3.5vw,27px);min-width:0}
+.fipi-section-head{display:flex;gap:11px;align-items:flex-start}
+.fipi-section-head h2{font-size:1.27rem;line-height:1.3}
+.fipi-section-head p{margin-top:2px;font-size:.94rem}
+.fipi-round{display:grid;place-items:center;height:36px;width:36px;flex:0 0 36px;border-radius:12px;background:var(--accent-soft,var(--surface));color:var(--accent)}
+.fipi-total{font-size:.79em;color:var(--muted);margin-left:2px}
+.fipi-form,.fipi-fields{display:grid;gap:10px}
+.fipi-fields{grid-template-columns:minmax(120px,.72fr) minmax(0,1.9fr)}
+.fipi-fields label{display:grid;gap:5px;min-width:0;font-weight:650;font-size:.85rem}
+.fipi-fields input,.fipi-fields select{width:100%;min-width:0;margin:0}
+.fipi-actions,.fipi-filters,.fipi-row-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.fipi-actions button,.fipi-self button{display:inline-flex;gap:5px;align-items:center}
+.fipi-self{min-width:0;border:0;border-top:1px solid var(--line);padding:10px 0 0;margin:0}
+.fipi-self legend{padding:0 8px 0 0;font-size:.85rem;color:var(--muted)}
+.fipi-filters button{font-size:.83rem;min-height:34px;padding:4px 9px}
+.fipi-filters button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);font-weight:750}
+.fipi-empty,.fipi-note,.fipi-msg{padding:11px 13px;border-radius:12px;background:var(--surface-2,var(--surface));font-size:.9rem}
+.fipi-page>div:empty,.fipi-list:empty{display:none}
+.fipi-list{list-style:none;padding:0;margin:0;display:grid}
+.fipi-list li{padding:10px 0;display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line)}
+.fipi-row-main{display:grid;gap:2px}
+.fipi-row-main a{display:inline-flex;align-items:center;gap:4px;font-weight:700;overflow-wrap:anywhere}
+.fipi-row-main small,.fipi-row-tools{font-size:.8rem}
+.fipi-row-tools select{max-width:140px;min-height:34px;margin:0;padding:4px 8px}
+.fipi-delete{padding:6px;min-height:34px;min-width:34px;display:grid;place-items:center}
+.fipi-undo{margin-inline-start:6px;padding:3px 6px}
+.fipi-foot{font-size:.8rem;display:block}
+.fipi-help{display:block}.fipi-help[open]>*+*{margin-top:10px}
+.fipi-help summary{cursor:pointer;font-weight:650;list-style:none;display:flex;align-items:center;gap:5px}.fipi-help summary::-webkit-details-marker{display:none}.fipi-help[open] summary svg{transform:rotate(90deg)}
+@media(max-width:470px){.fipi-fields{grid-template-columns:1fr}.fipi-list li{flex-wrap:wrap}.fipi-hero{border-radius:18px}.fipi-foot{overflow-wrap:anywhere}}

@@ -1,6 +1,7 @@
 import { getMath, saveMath, save, flushTime } from '../../store'
 import { generateMathTask } from './generators'
 import { rankMath } from './model'
+import { sessionLimit } from '../../core/sessionPlan'
 import type { MathEntry, MathSession } from './types'
 
 export const goHash = (path: string) => {
@@ -45,12 +46,17 @@ export function issueMath(
   goHash('solve')
 }
 
-export function startMath(
+export function startMath(diagnostic: boolean, minutes = getMath().profile.duration): void {
+  if (getMath().session && getMath().session!.stage !== 'done') return resumeMath()
+  goHash('plan/' + (diagnostic ? 'diagnostic-' : '') + minutes)
+}
+export function beginMath(
   diagnostic: boolean,
   minutes = getMath().profile.duration,
   mode: MathSession['mode'] = 'normal',
   returnToPhysicsTopic?: string
 ) {
+  if (getMath().session && getMath().session!.stage !== 'done') return resumeMath()
   save({ activeSubject: 'mathematics' })
   const session: MathSession = {
     start: Date.now(),
@@ -70,6 +76,10 @@ export function startMath(
 }
 
 export function startCrossSubjectRepair(mathTopicId: string, physicsTopicId: string) {
+  if (getMath().session && getMath().session!.stage !== 'done') {
+    save({ activeSubject: 'mathematics' })
+    return resumeMath()
+  }
   save({ activeSubject: 'mathematics' })
   const session: MathSession = {
     start: Date.now(),
@@ -95,7 +105,7 @@ export function advanceMath() {
   if (!s) return
   const recent = m.log.slice(s.base).filter(e => ['diagnostic', 'session', 'cross_repair'].includes(e.kind))
   const count = recent.length
-  const targetCount = s.returnToPhysicsTopic ? 2 : s.diagnostic ? 6 : Math.max(2, Math.ceil(s.minutes / 3))
+  const targetCount = s.returnToPhysicsTopic ? 2 : sessionLimit('mathematics', s.minutes, s.diagnostic)
 
   if (
     count >= targetCount ||
@@ -131,7 +141,7 @@ export function advanceMath() {
   else issueMath(id, item.level, s.diagnostic ? 'diagnostic' : 'session', { holdout })
 }
 
-export function resumeMath() {
+export function resumeMath(): void {
   const { session: s, draft } = getMath()
   if (!s || s.stage === 'done') return startMath(false)
   if (s.stage === 'learn') goHash('lesson/' + s.focus)

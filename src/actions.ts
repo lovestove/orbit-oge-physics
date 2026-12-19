@@ -1,6 +1,7 @@
 import {get,save,track} from './store'
 import {topics,spec,question,signature} from './content'
 import {rank,type Entry,type Session} from './model'
+import { sessionLimit } from './core/sessionPlan'
 export const flush=track()
 export const go=(path:string)=>{location.hash=path;window.scrollTo(0,0)}
 export function issue(id:string,level=1,kind:Entry['kind']='practice',method?:string){
@@ -18,7 +19,12 @@ export function issue(id:string,level=1,kind:Entry['kind']='practice',method?:st
  save({draft:{id,level,kind,method,seed,value:'',hints:0,confidence:2,seconds:0}})
  go('solve')
 }
-export function start(diagnostic:boolean,minutes=get().profile.duration){
+export function start(diagnostic:boolean,minutes=get().profile.duration):void{
+ if(get().session && get().session!.stage!=='done')return resume()
+ go('plan/'+(diagnostic?'diagnostic-':'')+minutes)
+}
+export function beginPhysics(diagnostic:boolean,minutes=get().profile.duration){
+ if(get().session && get().session!.stage!=='done')return resume()
  const session:Session={start:Date.now(),minutes,seconds:0,count:0,base:get().log.length,diagnostic,focus:'',visited:[],stage:'solve'}
  save({session});advance()
 }
@@ -27,7 +33,7 @@ export function advance(){
  const s=get().session!
  const state=get(),recent=state.log.slice(s.base).filter(e=>['diagnostic','session'].includes(e.kind))
  const count=recent.length,tail=recent.at(-1)
- if(count>=(s.diagnostic?5:Math.ceil(s.minutes/3))||count&&s.seconds>=s.minutes*60||!s.diagnostic&&count>=3&&recent.slice(-3).every(e=>!e.ok)){
+ if(count>=sessionLimit('physics',s.minutes,s.diagnostic)||count&&s.seconds>=s.minutes*60||!s.diagnostic&&count>=3&&recent.slice(-3).every(e=>!e.ok)){
  save({session:{...s,count,stage:'done'},draft:undefined});go('summary');return
  }
  const plan=rank(topics,state,spec,Date.now(),s.diagnostic)
@@ -38,7 +44,7 @@ export function advance(){
  if(learn)go('lesson/'+id)
  else issue(id,item.level,s.diagnostic?'diagnostic':'session')
 }
-export function resume(){
+export function resume():void{
  const {session:s,draft}=get()
  if(!s||s.stage==='done')return start(false)
  if(s.stage==='learn')go('lesson/'+s.focus)

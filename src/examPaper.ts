@@ -4,6 +4,7 @@ export interface Question {
   prompt: string;
   key: string;
   solution: string;
+  checkpoints?: string[];
   options?: string[];
   table?: string[][];
   unit?: string;

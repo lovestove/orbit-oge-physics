@@ -99,7 +99,7 @@ test('Массовая валидация генераторов: все 53 те
   assert.equal(checked, MATH_TOPICS.length * 6)
 })
 
-test('ОГЭ-2027 Математика: 25 заданий, 31 балл, обязательный порог геометрии ≥ 2 и 12 вариантов', () => {
+test('ОГЭ-2027 Математика: 25 заданий, 31 балл, обязательный порог геометрии ≥ 2 и 36 учебных вариантов', () => {
   assert.equal(mathExamSpec.tasks.length, 25)
   assert.equal(mathExamSpec.max, 31)
   assert.equal(mathExamSpec.minutes, 235)
@@ -111,7 +111,7 @@ test('ОГЭ-2027 Математика: 25 заданий, 31 балл, обяз
   assert.equal(mathMarkFromScores(8, 2), 3)
   assert.equal(mathMarkFromScores(7, 5), 2)
 
-  assert.equal(MATH_EXAM_VARIANTS.length, 12)
+  assert.equal(MATH_EXAM_VARIANTS.length, 36)
   for (const v of MATH_EXAM_VARIANTS) {
     const paper = mathPaper(v)
     assert.equal(paper.length, 25)
@@ -152,7 +152,7 @@ test('Цифровая модель математики: поиск перво�
   assert.equal(forecastMath(st, now), null)
   for (let i = 0; i < 12; i++) {
     st.log.push({
-      at: now + i * 1000, id: MATH_TOPICS[i].id, task: `t-${i}`, template: 'tp',
+      at: now - (12-i) * 1000, id: MATH_TOPICS[i].id, task: `t-${i}`, template: 'tp',
       kind: 'practice', ok: true, hints: 0, confidence: 2, seconds: 40, difficulty: 1, n: 9, seed: i
     })
   }

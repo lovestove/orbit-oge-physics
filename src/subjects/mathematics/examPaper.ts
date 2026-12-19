@@ -4,8 +4,12 @@
  * и официальными рубриками оценивания второй части (№ 20–25).
  */
 import { random } from '../../model'
+import { expansionPaper } from './examFamilies2027'
+import { mathPaperLegacy27 } from './examPaperLegacy27'
+import type { ExamFigureData } from './examFigureData'
+import { gardenPlan, circleFigure, gridTriangle, trapezoidFigure, triangleFigure, graphFigure, axesPanel, line, doubled } from './examDrawingKit'
 import { mathExamSpec, isGeometryTaskNumber } from './examSpec'
-import { evalMathExpr } from './cas'
+import { strictExamAnswer } from './strictExamAnswer'
 import type { MathExamResult } from './types'
 
 export interface MathExamQuestion {
@@ -14,6 +18,8 @@ export interface MathExamQuestion {
   isGeometry: boolean
   block: string
   max: 1 | 2
+  figure?: ExamFigureData
+  family?: string
   storyIntro?: string
   prompt: string
   key: string
@@ -57,12 +63,12 @@ function practicalBlock(variant: number): MathExamQuestion[] {
     const packs = Math.ceil(tileCount / 4)
     const distCells = [5, 10, 13][shift]
     const dx = [3, 6, 5][shift], dy = [4, 8, 12][shift]
-    const intro = `На плане изображён дачный участок с клеткой 2 м × 2 м (площадь одной клетки = 4 м²). Объекты обозначены цифрами: 1 — жилой дом (${houseW}×${houseH} клеток), 2 — гараж, 3 — теплица, 4 — сарай.`
+    const intro = 'На дачном участке жилой дом занимает самый большой прямоугольник. Гараж расположен внизу справа. Теплица — квадрат выше гаража, а сарай находится левее теплицы. На плане показаны наружные границы строений.'
     return [
-      { n: 1, part: 1, isGeometry: false, block: 'Практика', max: 1, storyIntro: intro, prompt: 'Запиши без пробелов последовательность цифр для объектов: жилой дом, гараж, теплица, сарай.', key: '1234', solution: 'По описанию: дом — 1, гараж — 2, теплица — 3, сарай — 4 → 1234.', topicId: 'plans-scale' },
+      { n: 1, part: 1, isGeometry: false, block: 'Практика', max: 1, storyIntro: intro, prompt: 'Запиши без пробелов последовательность цифр для объектов: жилой дом, гараж, теплица, сарай.', key: '1234', solution: 'Крупнейший прямоугольник отмечен 1, а гараж справа внизу — 2. Квадрат выше него — 3, оставшееся строение слева — 4. Ответ: 1234.', topicId: 'plans-scale' },
       { n: 2, part: 1, isGeometry: false, block: 'Практика', max: 1, prompt: `Для дорожек требуется ${tileCount} плиток. Плитка продаётся в упаковках по 4 штуки. Сколько упаковок нужно купить?`, key: String(packs), solution: `${tileCount} / 4 = ${fmt(tileCount / 4)} → округляем вверх до ${packs}.`, topicId: 'plans-scale' },
-      { n: 3, part: 1, isGeometry: false, block: 'Практика', max: 1, prompt: `Найди площадь жилого дома (${houseW} × ${houseH} клеток) в квадратных метрах.`, key: String(houseArea), solution: `${houseW} · ${houseH} = ${houseW * houseH} клеток; умножаем на 4 м²: ${houseArea} м².`, topicId: 'plans-scale' },
-      { n: 4, part: 1, isGeometry: false, block: 'Практика', max: 1, prompt: `Найди расстояние (в метрах) по прямой между углами дома и теплицы, если по горизонтали между ними ${dx} клетки, а по вертикали ${dy} клетки.`, key: String(distCells * 2), solution: `В клетках: √(${dx}² + ${dy}²) = ${distCells}. В метрах: ${distCells} · 2 = ${distCells * 2} м.`, topicId: 'pythagoras' },
+      { n: 3, part: 1, isGeometry: false, block: 'Практика', max: 1, prompt: `Определи по плану площадь основания жилого дома в квадратных метрах.`, key: String(houseArea), solution: `${houseW} · ${houseH} = ${houseW * houseH} клеток; умножаем на 4 м²: ${houseArea} м².`, topicId: 'plans-scale' },
+      { n: 4, part: 1, isGeometry: false, block: 'Практика', max: 1, prompt: `Найди по плану кратчайшее расстояние по прямой (в метрах) между жилым домом и теплицей, от ближайшего угла одного строения до ближайшего угла другого.`, key: String(distCells * 2), solution: `В клетках: √(${dx}² + ${dy}²) = ${distCells}. В метрах: ${distCells} · 2 = ${distCells * 2} м.`, topicId: 'pythagoras' },
       { n: 5, part: 1, isGeometry: false, block: 'Практика', max: 1, prompt: `Газовое отопление стоит на ${15000 + shift * 3000} руб. дороже электрического, но экономит 500 руб. за каждые сутки. Через сколько суток газовое отопление окупится?`, key: String((15000 + shift * 3000) / 500), solution: `${15000 + shift * 3000} / 500 = ${(15000 + shift * 3000) / 500} суток.`, topicId: 'discounts-tariffs' }
     ]
   }
@@ -98,7 +104,10 @@ function practicalBlock(variant: number): MathExamQuestion[] {
   ]
 }
 
-export function mathPaper(variant: number): MathExamQuestion[] {
+export function mathPaper(variant: number, options: {legacyDachaOrder?:boolean}={}): MathExamQuestion[] {
+  if(options.legacyDachaOrder && Number.isInteger(variant) && variant>=1 && variant<=12)return mathPaperLegacy27(variant)
+  if(Number.isInteger(variant)&&variant>=13&&variant<=36)return expansionPaper(variant)
+  if(!Number.isInteger(variant)||variant<1||variant>12)throw Error('Номер тренировочного варианта вне диапазона');
   const rng = random(variant * 7919 + 104729)
   const int = (min: number, max: number) => min + Math.floor(rng() * (max - min + 1))
 
@@ -204,8 +213,8 @@ export function mathPaper(variant: number): MathExamQuestion[] {
     {
       n: 20, part: 2, isGeometry: false, block: 'Алгебра', max: 2,
       prompt: `Реши уравнение (развёрнутое решение): x³ − ${k20}x² − 4x + ${4 * k20} = 0.`,
-      key: `-2; 2; ${k20}`,
-      solution: `Группировка: x²(x − ${k20}) − 4(x − ${k20}) = 0 ⇒ (x − ${k20})(x² − 4) = 0 ⇒ (x − ${k20})(x − 2)(x + 2) = 0. Корни: −2; 2; ${k20}.`,
+      key: k20===2 ? '-2; 2' : `-2; 2; ${k20}`,
+      solution: `Группировка: x²(x − ${k20}) − 4(x − ${k20}) = 0 ⇒ (x − ${k20})(x² − 4) = 0 ⇒ (x − ${k20})(x − 2)(x + 2) = 0. Различные корни: ${k20===2?'−2; 2':'−2; 2; '+k20}.`,
       rubric: p2Rubric, topicId: 'brackets-factoring'
     },
     {
@@ -247,7 +256,27 @@ export function mathPaper(variant: number): MathExamQuestion[] {
     }
   ]
 
-  return [...p1to5, ...rest]
+  const garden=(variant-1)%4===1?gardenPlan(Math.floor((variant-1)/4)):undefined;
+  const keyToCurve:Record<string,(label:string)=>ReturnType<typeof axesPanel>> = {
+   '1':(label)=>axesPanel(label,'График прямой', [line(key11==='123'?x=>2*x+1:key11==='213'?x=>3*x-2:key11==='312'?x=>2*x:x=>-2*x+3)]),
+   '2':(label)=>axesPanel(label,'Две ветви гиперболы',doubled(key11==='123'?x=>4/x:key11==='213'?x=>6/x:key11==='312'?x=>-4/x:x=>5/x)),
+   '3':(label)=>axesPanel(label,'График параболы',[line(key11==='123'?x=>x*x-3:key11==='213'?x=>x*x+1:key11==='312'?x=>-x*x+4:x=>x*x-1)]),
+  };
+  const alt11:Record<string,string>={'1':key11==='123'?'Через (0;1) и (1;3).':key11==='213'?'Через (0;−2) и (1;1).':key11==='312'?'Через (0;0) и (1;2).':'Через (0;3) и (1;1).','2':key11==='123'?'Через (2;2) и (−2;−2); оси не пересекает.':key11==='213'?'Через (2;3) и (−2;−3); оси не пересекает.':key11==='312'?'Через (2;−2) и (−2;2); оси не пересекает.':'Через (2;2,5) и (−2;−2,5); оси не пересекает.','3':key11==='123'?'Через (−1;−2), (0;−3), (1;−2).':key11==='213'?'Через (−1;2), (0;1), (1;2).':key11==='312'?'Через (−1;3), (0;4), (1;3).':'Через (−1;0), (0;−1), (1;0).'};
+  const figure11=graphFigure('Каждая клетка — единица. Сопоставь графики А, Б, В с формулами.',[...key11].map((c,i)=>({...keyToCurve[c](['А','Б','В'][i]),description:alt11[c]})));
+  return [...p1to5, ...rest].map(q=>{
+    if(q.n<=5 && garden){const labels=['1234','3421','2143'][Math.floor((variant-1)/4)];return {...q,figure:garden,storyIntro:p1to5[0].storyIntro,...(q.n===1?{key:labels,solution:'Дом — крупнейший прямоугольник, гараж — квадрат справа внизу, теплица — квадрат выше него, сарай — прямоугольник слева от теплицы. Соответствующие номера: '+labels+'.'}:{})}};
+    if(q.n<=5)return {...q,storyIntro:p1to5[0].storyIntro};
+    if(q.n===7){const shift=variant%4, pos=[0,-1,1,-2].map((_,i)=>[0,-1,1,-2][(i+shift)%4]);const k=pos.indexOf(0)+1;return {...q,prompt:'Какой промежуток содержит √'+q7n+'? Запиши номер.\n'+pos.map((d,i)=>(i+1)+') ('+(q7k+d)+'; '+(q7k+d+1)+')').join('    '),key:String(k),solution:q7k+'² < '+q7n+' < '+(q7k+1)+'², поэтому выбираем промежуток '+k+'.'}};
+    if(q.n===11)return {...q,figure:figure11,prompt:'Установи соответствие между графиками А, Б, В и формулами. Запиши три цифры подряд.\n'+desc11.split('\n')[1]};
+    if(q.n===13){const pos=(variant-1)%4, answers=['x ≤ '+root13,'x ≥ '+root13,'x ≤ '+(-root13),'x ≥ '+(-root13)];const perm=answers.slice(pos).concat(answers.slice(0,pos)),key=perm.indexOf(answers[0])+1;return {...q,key:String(key),prompt:'Укажи номер решения неравенства −'+k13+'x ≥ '+rhs13+': '+perm.map((v,i)=>(i+1)+') '+v).join('    '),solution:'При делении на отрицательное число знак меняется. x ≤ '+root13+', то есть вариант '+key+'.'}};
+    if(q.n===19){const parts=q.prompt.split('\n'), options=parts.slice(1).map(s=>s.replace(/^\d\)\s*/,'')),shift=variant%3,rot=options.slice(shift).concat(options.slice(0,shift));const correct=rot.map((s,i)=>options.indexOf(s)!==1?i+1:0).filter(Boolean).join(''); const reasoning=variant%2===0?'Сумма углов треугольника 180°, через внешнюю точку проходит единственная параллельная. Диагонали произвольного параллелограмма не обязаны быть равны.':'Диаметры одной окружности равны и угол, опирающийся на диаметр, прямой. Площадь ромба равна половине произведения диагоналей.';return {...q,key:correct,prompt:parts[0]+'\n'+rot.map((s,i)=>(i+1)+') '+s).join('\n'),solution:reasoning+' Ответ: '+correct+'.'}};
+    if(q.n===15)return {...q,figure:triangleFigure()};
+    if(q.n===16)return {...q,figure:circleFigure(inscr16)};
+    if(q.n===17)return {...q,figure:trapezoidFigure(a17,b17,h17)};
+    if(q.n===18)return {...q,figure:gridTriangle(base18,h18),prompt:'На квадратной решётке 1×1 изображён треугольник. Найди его площадь.'};
+    return q;
+  })
 }
 
 export function filterExamQuestions(
@@ -270,24 +299,11 @@ export function filterExamQuestions(
   }
 }
 
-export function gradePart1Answer(raw: string, q: MathExamQuestion): number {
-  const clean = raw.trim()
-  if (!clean) return 0
-  if (q.n === 1 || q.n === 11 || q.n === 13 || q.n === 19) {
-    return clean.replace(/\s+/g, '').replaceAll(',', '') === q.key ? 1 : 0
-  }
-  try {
-    const u = evalMathExpr(clean)
-    const k = evalMathExpr(q.key)
-    return Math.abs(u - k) < 1e-4 ? 1 : 0
-  } catch {
-    return 0
-  }
-}
+export const gradePart1Answer = strictExamAnswer
 
 export function countGeometryScore(questions: MathExamQuestion[], scores: number[]): number {
   return questions.reduce((acc, q, idx) => acc + (isGeometryTaskNumber(q.n) ? (scores[idx] || 0) : 0), 0)
 }
 
-export const MATH_EXAM_VARIANTS = Array.from({ length: 12 }, (_, i) => i + 1)
+export const MATH_EXAM_VARIANTS = Array.from({ length: 36 }, (_, i) => i + 1)
 export { mathExamSpec }

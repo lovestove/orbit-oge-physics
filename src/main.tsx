@@ -1,3 +1,10 @@
+import { FipiWorkspace } from './core/FipiWorkspace'
+import { parseHandoff, type BankRef } from './core/fipiJournal'
+import {PrivacyGate} from './core/PrivacyGate'
+import { SessionPreview } from './core/SessionPreview'
+import { ProgressNote, NextCheckpoint } from './core/StudyInsights'
+import { physicsDaySeconds } from './core/evidence'
+import './insights.css'
 import { useState, useEffect, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -160,7 +167,7 @@ function activeNavKey(page: string) {
   if (page === 'exam') return 'exam'
   if (page === 'lab') return 'lab'
   if (['route', 'theory', 'lesson', 'map', 'formulas', 'story'].includes(page)) return 'theory'
-  if (['practice', 'missions', 'mission', 'review', 'errors', 'solve', 'summary', 'fluency', 'proofs'].includes(page)) return 'practice'
+  if (['practice', 'fipi', 'missions', 'mission', 'review', 'errors', 'solve', 'summary', 'fluency', 'proofs'].includes(page)) return 'practice'
   if (['profile', 'stats', 'history', 'settings', 'setup', 'admin'].includes(page)) return 'profile'
   if (['world', 'shop', 'collection', 'badges', 'pet'].includes(page)) return 'today'
   return 'today'
@@ -168,12 +175,13 @@ function activeNavKey(page: string) {
 
 function App() {
   const state = useData(), [path, setPath] = useState(location.hash)
+  const [fipiDraft, setFipiDraft] = useState<BankRef|null>(null)
   const game = getGame()
   const activeSubject = getActiveSubject()
   const math = getMath()
 
   useEffect(() => {
-    function change() { setPath(location.hash); save({ path: location.hash }); window.scrollTo(0, 0) }
+    function change() { setPath(location.hash); save({ path: location.hash.startsWith('#fipi/') ? '#fipi' : location.hash }); window.scrollTo(0, 0) }
     window.addEventListener('hashchange', change)
     return () => window.removeEventListener('hashchange', change)
   }, [])
@@ -186,6 +194,16 @@ function App() {
 
   const [p, id] = path.slice(1).split('/')
   const page = p || 'today'
+  useEffect(() => {
+    if (page !== 'fipi') { setFipiDraft(null); return }
+    if (!id) return
+    const ref = parseHandoff(id)
+    setFipiDraft(ref)
+    if (ref && getActiveSubject() !== ref.subject) switchSubject(ref.subject, '#fipi')
+    window.history.replaceState(window.history.state, '', location.pathname + location.search + '#fipi')
+    setPath('#fipi')
+  }, [page, id])
+  useEffect(()=>{if(page==='math-exam'){save({activeSubject:'mathematics'});go('exam/'+(id||'plan'))}},[page,id])
   const focusScreen = page === 'solve'
   const curNav = activeNavKey(page)
   const nav = navItems(activeSubject)
@@ -194,6 +212,8 @@ function App() {
 
   let body: ReactNode
   switch (page) {
+    case 'fipi': body = <>{isMath ? <MathPracticeTabs active="fipi" /> : <PracticeTabs active="fipi" />}<FipiWorkspace subject={activeSubject} handoff={fipiDraft?.subject===activeSubject ? fipiDraft : null}/></>; break
+    case 'plan': body = <SessionPreview request={id} />; break
     case 'setup': body = isMath ? <MathSetup /> : <Setup />; break
     case 'settings': body = <Settings />; break
     case 'profile': body = <ProfileOverview />; break
@@ -201,7 +221,7 @@ function App() {
     case 'admin': body = <Editor />; break
     case 'summary': body = isMath ? <MathSummary /> : <Summary />; break
     case 'solve': body = isMath ? <MathSolve /> : <Solve />; break
-    case 'lesson': body = isMath ? <MathLearn topic={findMathTopic(id)} /> : <Learn topic={find(id)} />; break
+    case 'lesson': body = isMath ? <MathLearn key={id} topic={findMathTopic(id)} /> : <Learn key={id} topic={find(id)} />; break
     case 'map': body = isMath ? <MathMapPage id={id} /> : <MapPage id={id} />; break
     case 'stats': body = <Stats />; break
     case 'review': case 'errors': body = isMath ? <MathReview page={page} /> : <Review page={page} />; break
@@ -261,8 +281,9 @@ function App() {
           initialView={id}
           results={math.exams}
           onFinish={r => {
+            if(getMath().exams.some(x=>x.at===r.at))return
             saveMath({ exams: [...getMath().exams, r] })
-            emitGame({ id: `math-exam:${r.at}`, type: 'exam_completed', score: r.total, at: r.at })
+            emitGame({ id: `math-exam:${r.at}`, type: 'exam_completed', score: r.total, maxScore:r.maxTotal, at: r.at })
           }}
         />
       ) : (
@@ -271,7 +292,8 @@ function App() {
           results={state.exams}
           spec={spec}
           onFinish={r => {
-            save({ exams: [...state.exams, { ...r, forecast: undefined }] })
+            if(get().exams.some(x=>x.at===r.at))return
+            save({ exams: [...get().exams, r] })
             emitGame({ id: `exam:${r.at}`, type: 'exam_completed', score: r.total, at: r.at })
           }}
         />
@@ -385,7 +407,7 @@ function Today() {
   const topGap = crossGaps[0]
 
   const unifiedPlan = buildUnifiedPlan(
-    Math.max(profile.available || 25, 20),
+    profile.available,
     planMode,
     {
       id: 'physics',
@@ -396,7 +418,7 @@ function Today() {
       totalTopics: topics.length,
       dueCount: phDue,
       openErrors: phOpenErrors,
-      recentMinutes7d: recent7d(state.activity),
+      recentMinutes7d: recent7d(Object.fromEntries(Object.keys(state.activity).map(date => [date, physicsDaySeconds(state.activity, math.activity, date)]))),
       topTopicId: phTopic.id,
       topTopicTitle: phTopic.title,
       topReason: phReason
@@ -443,11 +465,11 @@ function Today() {
 
   const openErrors = isMath ? mOpenErrors : phOpenErrors
   const minutes = isMath
-    ? (mActive ? math.session!.minutes : mIntro ? 10 : unifiedPlan.mathMinutes || math.profile.duration)
-    : (phActive ? s!.minutes : phIntro ? 10 : unifiedPlan.physicsMinutes || profile.duration)
+    ? (mActive ? math.session!.minutes : math.profile.duration)
+    : (phActive ? s!.minutes : profile.duration)
 
   const title = isMath
-    ? (mIntro ? 'Стартовая диагностика · Математика' : mActive ? findMathTopic(math.session!.focus).title : mTopic.title)
+    ? (mIntro || (mActive && math.session!.diagnostic) ? 'Стартовая диагностика · Математика' : mActive ? findMathTopic(math.session!.focus).title : mTopic.title)
     : (phDiagnostic ? 'Стартовая диагностика' : phActive ? find(s!.focus).title : phTopic.title)
 
   const subtitle = (!isMath && phDiagnostic) || (isMath && mIntro)
@@ -501,23 +523,26 @@ function Today() {
                 ? 'Начать диагностику'
                 : (isMath ? mActive : phActive)
                   ? `Продолжить · ${minutes} мин`
-                  : `Начать · ${minutes} мин`}
+                  : `План занятия · ${minutes} мин`}
               <ArrowRight size={18} />
             </button>
-            <button
+            {!(isMath ? mActive : phActive) && <button
               type="button"
               className="quiet-action"
               onClick={() => isMath ? startMath(false, 5) : start(false, 5)}
             >
               <Clock3 size={14} /> Только 5 минут
-            </button>
+            </button>}
           </div>
         </div>
         <BrilliantHeroArt subject={isMath ? 'mathematics' : 'physics'} />
       </section>
 
+      <ProgressNote subject={activeSubject} log={isMath ? math.log : log} />
+      <NextCheckpoint subject={activeSubject}/>
+
       {/* Cross-Subject Hint */}
-      {topGap && (
+      {topGap && !mActive && (
         <section className="calm-bridge row">
           <div style={{ minWidth: 0 }}>
             <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 14 }}>
@@ -561,10 +586,10 @@ function Today() {
           </a>
         ) : (
           <a href="#stats" className="home-stat" style={{ color: 'inherit' }}>
-            <b>{isMath ? `${mGeoMastered}/13` : `Ур. ${lvl.level}`}</b>
+            <b>{isMath ? `${mGeoMastered}/${MATH_TOPICS.filter(t => t.isGeometry).length}` : `Ур. ${lvl.level}`}</b>
             <span>{isMath ? 'Геометрия' : 'Уровень'}</span>
             <div className="br-course-bar">
-              <i style={{ width: `${isMath ? Math.round((mGeoMastered / 13) * 100) : lvl.percent}%`, background: 'var(--br-green)' }} />
+              <i style={{ width: `${isMath ? Math.round((mGeoMastered / Math.max(1,MATH_TOPICS.filter(t => t.isGeometry).length)) * 100) : lvl.percent}%`, background: 'var(--br-green)' }} />
             </div>
           </a>
         )}
@@ -847,7 +872,7 @@ function Today() {
   )
 }
 
-createRoot(document.getElementById('root')!).render(<App />)
+createRoot(document.getElementById('root')!).render(<PrivacyGate editor={<Editor/>}><App/></PrivacyGate>)
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => {})
 }

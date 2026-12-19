@@ -1,3 +1,4 @@
+import {addFirstBankAttempt,type BankAttempt} from './core/evidence'
 import {useSyncExternalStore} from 'react'
 import {empty,defaults,calendar,type State,type Entry} from './model'
 import {defaultGame,normalizeGame,applyGameEvent,syncDerived,type GameEvent,type GameState,type RewardToast} from './game'
@@ -92,6 +93,20 @@ export function useRewardToast(){return useSyncExternalStore(fn=>{toastListeners
 export function valid(s:State){
  if(!s||s.version!==1||![3,4,5].includes(s.profile?.goal)||!(s.profile.duration>0&&s.profile.duration<=300)||!(s.profile.available>0&&s.profile.available<=600)||typeof s.profile.date!=='string'||!Array.isArray(s.log)||!Array.isArray(s.exams)||!Array.isArray(s.notes)||!s.activity||typeof s.activity!=='object'||!s.log.every((e:Entry)=>typeof e.id==='string'&&Number.isFinite(e.at)&&typeof e.ok==='boolean'&&e.hints>=0&&e.hints<=7&&Number.isFinite(e.seconds))||!s.exams.every(x=>Array.isArray(x.scores)&&x.scores.length===22&&x.scores.every(Number.isFinite)&&x.scores.reduce((a,b)=>a+b,0)===x.total)||!s.notes.every(n=>typeof n.text==='string'))throw Error('Копия повреждена или создана в другой версии')
  const m=s.subjects?.mathematics
+ for(const [snapshot,max] of [[s,39],[m,31]] as const){
+  if(!snapshot)continue
+  const exposures=snapshot.controlExposures
+  if(exposures!==undefined&&(!Array.isArray(exposures)||exposures.some(x=>!x||typeof x.formId!=='string'||!Number.isFinite(x.at))))throw Error('История открытий повреждена')
+  for(const e of snapshot.exams||[]){
+   const mock=e.mock;if(mock===undefined)continue
+   const before=mock?.before,range=before?.range
+   if(!mock||!['holdout','training'].includes(mock.source)||!['first','repeat','training'].includes(mock.exposure)||typeof mock.formId!=='string'||!Number.isFinite(mock.openedAt)||before?.model!=='local-v2'||before.at!==mock.openedAt||before.max!==max||!Number.isInteger(before.topics)||!Number.isInteger(before.controls)||before.topics<0||before.controls<0||(mock.use!==undefined&&!['control','practice'].includes(mock.use))||(range!==undefined&&(!Array.isArray(range)||range.length!==2||!range.every(Number.isInteger)||range[0]<0||range[1]<range[0]||range[1]>max||!Number.isFinite(before.center))))throw Error('Снимок прогноза повреждён')
+  }
+ }
+ if(s.pilot!==undefined){const p=s.pilot;if(!p||p.version!==1||!Array.isArray(p.order)||p.order.length!==8||p.order.some(x=>x!=='example'&&x!=='retrieval')||!Array.isArray(p.trials)||p.trials.length>8||p.trials.some((x,i)=>!x||x.n!==i||x.arm!==p.order[i]||!Number.isFinite(x.at)||(x.immediate!==undefined&&typeof x.immediate!=='boolean')||(x.followup!==undefined&&typeof x.followup!=='boolean')))throw Error('Наблюдения сравнения повреждены')}
+ for(const rows of [s.bankAttempts,m?.bankAttempts]) {
+  if(rows!==undefined && (!Array.isArray(rows)||!rows.every(e=>e&&Number.isFinite(e.at)&&Number.isInteger(e.n)&&e.n>=1&&e.n<=25&&Number.isInteger(e.variant)&&typeof e.version==='string'&&Number.isFinite(e.pts)&&Number.isFinite(e.max)&&e.pts>=0&&e.pts<=e.max&&typeof e.response==='string'&&typeof e.expected==='string'))) throw Error('Журнал банка заданий повреждён')
+ }
  if(m!==undefined){
   if(!m||typeof m!=='object')throw Error('Раздел математики повреждён')
   if(m.log!==undefined&&(!Array.isArray(m.log)||!m.log.every(e=>typeof e?.id==='string'&&Number.isFinite(e.at)&&typeof e.ok==='boolean'&&e.hints>=0&&e.hints<=7&&Number.isFinite(e.seconds))))throw Error('Журнал математики повреждён')
@@ -111,7 +126,7 @@ export function unpack(s:string){return valid(JSON.parse(strFromU8(unzlibSync(Ui
 function hasProgress(s:State){
  const m=s.subjects?.mathematics
  return Boolean(
-  s.setup||s.log.length||s.exams.length||s.notes.length||
+  s.setup||s.log.length||s.exams.length||s.notes.length||s.controlExposures?.length||m?.controlExposures?.length||s.pilot?.trials?.length||s.bankAttempts?.length||m?.bankAttempts?.length||
   Object.keys(s.activity||{}).length||
   (s.game&&s.game.xp>0)||
   m?.setup||m?.log?.length||m?.exams?.length||m?.fluency?.length||m?.proofs?.length
@@ -205,11 +220,25 @@ export function saveMath(change:Partial<MathSubjectState>){
  save({subjects:{...state.subjects,mathematics:nextMath}})
 }
 
+export function recordBankAttempt(subject: SubjectId, entry: BankAttempt) {
+ const previous = (subject === 'physics' ? get().bankAttempts : getMath().bankAttempts) || []
+ const bankAttempts = addFirstBankAttempt(previous, entry)
+ if (bankAttempts === previous) return
+ if(subject === 'physics') save({bankAttempts}); else saveMath({bankAttempts})
+}
+
+export function selfScoreBank(subject:SubjectId, n:number, variant:number, version:string, pts:number){
+ const rows=(subject==='physics'?get().bankAttempts:getMath().bankAttempts)||[]
+ const prev=rows.find(x=>x.n===n&&x.variant===variant&&x.version===version)
+ if(!prev||prev.assessment!=='awaiting_self'||!prev.response.trim()||!Number.isInteger(pts)||pts<0||pts>prev.max)return
+ const bankAttempts=rows.map(x=>x===prev?{...prev,pts,assessment:'self' as const}:x)
+ if(subject==='physics')save({bankAttempts});else saveMath({bankAttempts})
+}
 export function switchSubject(next:SubjectId,currentHash?:string){
  const prev=getActiveSubject()
  if(prev===next)return
  const hash=currentHash??(typeof location!=='undefined'?location.hash:'#today')
- const sharedRoutes=['today','profile','stats','history','settings','world','pet','collection','shop','badges']
+ const sharedRoutes=['fipi','today','profile','stats','history','settings','world','pet','collection','shop','badges']
  const page=hash.slice(1).split('/')[0]||'today'
  const patch:Partial<State>={activeSubject:next}
  if(!sharedRoutes.includes(page)){

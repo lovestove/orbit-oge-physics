@@ -51,8 +51,9 @@ test('Переключение предметов Физика ↔ Матема�
   // Math OGE 2027 Exam Simulator with FIPI Reference Sheet & Geometry >= 2
   await p.goto('/#exam')
   await expect(p.getByRole('heading', { name: /Симулятор ОГЭ по математике 2027/ })).toBeVisible()
-  await p.getByRole('button', { name: 'Справочник ФИПИ' }).click()
+  await p.getByRole('button', { name: 'Справочные материалы' }).click()
   await expect(p.getByText(/Калькулятор на ОГЭ по математике запрещён/)).toBeVisible()
+  await expect(p.getByRole('link',{name:/справочный лист у ФИПИ/})).toHaveAttribute('href',/fipi.ru/)
 
   // Unified 3-mode Analytics (Общая / Физика / Математика)
   await p.goto('/#stats')

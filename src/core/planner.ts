@@ -61,7 +61,7 @@ export function buildUnifiedPlan(
   now = Date.now(),
   crossGap?: { mathTopicId: string; mathLabel: string; physicsTopicId: string }
 ): UnifiedDailyPlan {
-  const total = Math.max(5, Math.min(180, Math.round(availableMinutes || 25)))
+  const total = Math.max(1, Math.min(600, Math.round(availableMinutes || 25)))
 
   if (mode === 'physics') {
     return {
@@ -119,6 +119,13 @@ export function buildUnifiedPlan(
   }
 
   if (mode === 'review') {
+    if (total < 10) {
+      const s = math.dueCount + math.openErrors > physics.dueCount + physics.openErrors ? math : physics
+      return { mode, totalMinutes: total, physicsMinutes: s.id === 'physics' ? total : 0,
+        mathMinutes: s.id === 'mathematics' ? total : 0, primarySubject: s.id,
+        summary: `Короткое повторение · ${total} мин`, explanation: 'В коротком окне повторим один предмет без переключений.',
+        blocks: [{ id: 'short-review', subject: s.id, kind: 'review', title: s.name + ': повторение', subtitle: 'Один короткий шаг', minutes: total, href: '#review' }] }
+    }
     const pShare = Math.round(total * ((physics.dueCount + 1) / (physics.dueCount + math.dueCount + 2)))
     const pMin = clamp(pShare, 5, Math.max(5, total - 5))
     const mMin = Math.max(5, total - pMin)
@@ -187,7 +194,7 @@ export function buildUnifiedPlan(
   const rawRatio = pUrgency / (pUrgency + mUrgency)
   // Keep both subjects meaningful (>= 25% each when both included), rounded to 5 min where possible
   const clampedRatio = clamp(rawRatio, 0.28, 0.72)
-  const physicsMin = Math.max(5, Math.round((total * clampedRatio) / 5) * 5)
+  const physicsMin = Math.min(total - 5, Math.max(5, Math.round((total * clampedRatio) / 5) * 5))
   const mathMin = Math.max(5, total - physicsMin)
 
   const blocks: DailyPlanBlock[] = []

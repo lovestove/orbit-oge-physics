@@ -1,3 +1,4 @@
+import {inspectMathMaterials,mathContentKey,type AuthoredItem} from '../localContent'
 import type { MathTopic } from '../types'
 import { ARITHMETIC_TOPICS } from './arithmetic'
 import { ALGEBRA_TOPICS } from './algebra'
@@ -6,7 +7,7 @@ import { GEOMETRY_TOPICS } from './geometry'
 import { PROBABILITY_TOPICS } from './probability'
 import { PRACTICAL_TOPICS } from './practical'
 
-export const MATH_TOPICS: MathTopic[] = [
+export const MATH_BASE_TOPICS: MathTopic[] = [
   ...ARITHMETIC_TOPICS,
   ...ALGEBRA_TOPICS,
   ...FUNCTIONS_TOPICS,
@@ -15,6 +16,9 @@ export const MATH_TOPICS: MathTopic[] = [
   ...PRACTICAL_TOPICS
 ]
 
+let active=MATH_BASE_TOPICS;export let MATH_CUSTOM_ITEMS: AuthoredItem[]=[];export let MATH_CONTENT_WARNING=''
+if(typeof window!=='undefined')try{const s=localStorage.getItem(mathContentKey);if(s){const r=inspectMathMaterials(JSON.parse(s),MATH_BASE_TOPICS);active=r.topics;MATH_CUSTOM_ITEMS=r.items}}catch{MATH_CONTENT_WARNING='Не удалось прочесть локальную редакцию математики. Используется основной курс.'}
+export const MATH_TOPICS=active
 export const MATH_SECTIONS = [
   'Арифметика',
   'Алгебра',

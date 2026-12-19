@@ -2,6 +2,7 @@ import type {Topic, Task} from './types'
 import type {ExamResult,examSpec} from './examSpec'
 import type {SubjectId,PlanMode} from './core/subjects'
 import type {MathSubjectState} from './subjects/mathematics/types'
+import { comparableControls, predictionTopics } from './core/controlEvidence'
 export type Spec=typeof examSpec
 export type Profile={goal:number,date:string,available:number,duration:number,level:number}
 export const defaults:Profile={goal:5,date:'',available:30,duration:15,level:1}
@@ -23,23 +24,23 @@ export const errors={
  'Эксперимент':'Проверь ноль и цену деления. Повтори измерение при тех же условиях.',
  'Неясно':'Причина пока неизвестна. Сравни свой ход решения с разбором и найди первое расхождение.'
 }
-export type Entry={at:number,id:string,task:string,template:string,kind:'practice'|'diagnostic'|'fact'|'session'|'repair',ok:boolean,hints:number,confidence:number,seconds:number,difficulty:number,n:number,error?:keyof typeof errors,seed:number,method?:string}
+export type Entry=import('./core/evidence').AttemptDetail & {at:number,id:string,task:string,template:string,kind:'practice'|'diagnostic'|'fact'|'session'|'repair'|'lesson',ok:boolean,hints:number,confidence:number,seconds:number,difficulty:number,n:number,error?:keyof typeof errors,seed:number,method?:string}
 export type Session={start:number,minutes:number,seconds:number,count:number,diagnostic:boolean,base:number,focus:string,stage:'learn'|'solve'|'done',visited:string[]}
-export type Draft={id:string,seed:number,level:number,kind:Entry['kind'],value:string,hints:number,confidence:number,seconds:number,checked?:Entry,method?:string}
-export type State={version:1,schemaVersion?:2,activeSubject?:SubjectId,planMode?:PlanMode,physicsLastPath?:string,profile:Profile,setup:boolean,log:Entry[],exams:(ExamResult & {forecast?:number[]})[],notes:{at:number,id:string,text:string}[],activity:Record<string,number>,theme:'light'|'dark',reduced:boolean,session?:Session,draft?:Draft,path?:string,game?:import('./game').GameState,subjects?:{mathematics?:MathSubjectState}}
+export type Draft={id:string,seed:number,level:number,kind:Entry['kind'],value:string,hints:number,hintBranch?:import('./core/hintBranch').HintBranch,hintTrail?:string[],confidence:number,seconds:number,checked?:Entry,method?:string}
+export type State={version:1,schemaVersion?:2,pilot?:import('./core/studyPilot').Pilot,activeSubject?:SubjectId,planMode?:PlanMode,physicsLastPath?:string,profile:Profile,setup:boolean,controlExposures?:import('./core/controlEvidence').ControlExposure[],bankAttempts?:import('./core/evidence').BankAttempt[],log:Entry[],exams:(ExamResult & {forecast?:number[]})[],notes:{at:number,id:string,text:string}[],activity:Record<string,number>,theme:'light'|'dark',reduced:boolean,session?:Session,draft?:Draft,path?:string,game?:import('./game').GameState,subjects?:{mathematics?:MathSubjectState}}
 export function empty():State{return {version:1,profile:{...defaults},setup:false,log:[],exams:[],notes:[],activity:{},theme:'light',reduced:false}}
 export function estimate(log:Entry[],now:number){
  let a=1,b=1,stability=1,independent=0,transfer=0,last=0,seconds=0,hints=0,confidence=0
  const seen=new Set<string>(),methods=new Set<string>(),dates=new Set<string>()
  for(const e of log){
  const fresh=!seen.has(e.task),delayed=e.at-last>=day*.7
- const weight=(fresh?1:.25)*(delayed?1:.65)
- const solo=e.ok&&!e.hints
+ const weight=(fresh?1:.25)*(delayed?1:.65)*(e.kind==='lesson'?.22:1)
+ const solo=e.ok&&!e.hints&&e.kind!=='lesson'
  if(e.ok){a+=weight*(1-e.hints/7)*(e.confidence===1?.65:1); b+=weight*e.hints/14}
  else b+=weight*.85
  if(solo){independent++;if(fresh&&methods.size&&!methods.has(e.template)) transfer++
  dates.add(calendar(e.at)); methods.add(e.template)}
- stability=clamp(stability*(solo?(delayed&&fresh?2.2:1.12):e.ok?.9:.55),.5,90)
+ if(e.kind!=='lesson') stability=clamp(stability*(solo?(delayed&&fresh?2.2:1.12):e.ok?.9:.55),.5,90)
  last=e.at; seen.add(e.task);seconds+=e.seconds;hints+=e.hints;confidence+=e.confidence
  }
  const count=log.length,age=last?Math.max(0,(now-last)/day):0
@@ -84,7 +85,7 @@ export function rank(topics:Topic[],state:State,spec:Spec,now=Date.now(),diagnos
 }
 export function unresolved(log:Entry[]){
  const open=new Map<string,Entry>()
- for(const e of log)if(e.kind!=='fact'){
+ for(const e of log)if(e.kind!=='fact'&&e.kind!=='lesson'){
  if(!e.ok)open.set(e.id,e)
  else if(!e.hints&&open.get(e.id)?.task!==e.task)open.delete(e.id)
  }
@@ -92,15 +93,16 @@ export function unresolved(log:Entry[]){
 }
 export function random(seed:number){return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)}
 export function forecast(topics:Topic[],state:State,spec:Spec,now=Date.now()){
- const model=skills(topics,state.log,now),last=state.exams.slice(-3)
- if(Object.values(model).filter(s=>s.count).length<10||!last.length)return
- const rng=random(state.log.length+1)
+ const available=state.log.filter(e=>e.at<=now&&e.kind!=='lesson');const model=skills(topics,available,now),last=comparableControls(state.exams,spec.max,now).slice(-3)
+ if(predictionTopics(available)<10)return
+ const rng=random(available.length+1)
  const candidates=spec.tasks.map(task=>{
  const set=topics.filter(t=>t.numbers.includes(task.n)),known=set.map(t=>model[t.id]).filter(s=>s.count)
  const mean=(f:(s:Skill)=>number)=>known.reduce((sum,s)=>sum+f(s),0)/(known.length||1)
- const observed=last.reduce((v,x)=>v+x.scores[task.n-1]/task.max,0)/last.length
+ const observed=last.length ? last.reduce((v,x)=>v+x.scores[task.n-1]/task.max,0)/last.length : null
  const time=clamp(task.minutes*60/Math.max(1,mean(s=>s.seconds)),.65,1)
- const p=clamp(.55*observed+.45*(known.length?mean(s=>s.p):.5)*time-({Б:0,П:.035,В:.07}[task.level]??0),.05,.95)
+ const skill=(known.length?mean(s=>s.p):.42)*time
+ const p=clamp((observed===null?skill:.55*observed+.45*skill)-({Б:0,П:.035,В:.07}[task.level]??0),.05,.95)
  return {task,p,section:set[0]?.section??'mixed',lost:(1-p)*task.max}
  })
  const sims=Array.from({length:1200},()=>{
@@ -113,7 +115,7 @@ export function forecast(topics:Topic[],state:State,spec:Spec,now=Date.now()){
  }
  return total
  }).sort((a,b)=>a-b)
- return {range:[sims[120],sims[1079]],risks:candidates.sort((a,b)=>b.lost-a.lost).slice(0,5)}
+ return {controlCount:last.length,range:[sims[120],sims[1079]],median:sims[Math.floor(sims.length/2)],risks:candidates.sort((a,b)=>b.lost-a.lost).slice(0,5)}
 }
 export function validTask(q:Task){
  return !!q.text?.trim()&&Number.isFinite(q.answer)&&Number.isFinite(q.tolerance)&&q.tolerance>=0&&q.hints?.length===7&&q.hints.every(h=>typeof h==='string'&&h.trim())&&q.steps?.length>0&&q.seconds>0&&!/NaN|Infinity|undefined/.test([q.text,...q.hints,...q.steps].join(' '))
